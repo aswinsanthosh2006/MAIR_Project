@@ -1,103 +1,134 @@
 import os
+import sys
 import cv2
 import time
+import glob
+import argparse
 import numpy as np
 import pandas as pd
-import glob
-import torch
 
-from scheduler.scheduler import run_scheduler
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from scheduler.scheduler import run_three_stage_scheduler
+from evaluation.quality_evaluator import _compute_ssim_psnr as compute_ssim_psnr
 
-def compute_psnr(img1, img2):
-    mse = np.mean((img1.astype(float) - img2.astype(float)) ** 2)
-    if mse == 0: return 100
-    return 20 * np.log10(255.0 / np.sqrt(mse))
 
 def main():
-    RESIDE_BASE = "datasets/RESIDE"
-    TMP_IMG = "tmp_reside.png"
-    
-    subsets = ["indoor", "outdoor"]
-    results = []
-    
-    for subset in subsets:
-        print("="*60)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--reside-base", default="datasets/RESIDE")
+    parser.add_argument("--results-dir", default="results")
+    parser.add_argument("--max-per-subset", type=int, default=0)
+    args = parser.parse_args()
+
+    os.makedirs(args.results_dir, exist_ok=True)
+    tmp_dir = os.path.join("outputs", "pipeline_tmp")
+    os.makedirs(tmp_dir, exist_ok=True)
+
+    summary_rows = []
+    per_image_rows = []
+
+    for subset in ["indoor", "outdoor"]:
+        print("=" * 60)
         print(f"  EVALUATING RESIDE SOTS: {subset.upper()}")
-        print("="*60)
-        
-        hazy_dir = os.path.join(RESIDE_BASE, subset, "hazy")
-        gt_dir = os.path.join(RESIDE_BASE, subset, "ground_truth")
-        
+        print("=" * 60)
+
+        hazy_dir = os.path.join(args.reside_base, subset, "hazy")
+        gt_dir = os.path.join(args.reside_base, subset, "ground_truth")
         hazy_images = sorted(glob.glob(os.path.join(hazy_dir, "*.*")))
+        if args.max_per_subset > 0:
+            hazy_images = hazy_images[:args.max_per_subset]
         if not hazy_images:
             print(f"[SKIP] No images found in {hazy_dir}")
             continue
-            
-        psnr_gains = []
-        total_time = 0
-        
+
+        sub_rows = []
         for i, hazy_path in enumerate(hazy_images):
             filename = os.path.basename(hazy_path)
-            # Find the corresponding GT image. SOTS hazy files are often named '1400_1.png' while GT is '1400.png'
-            base_id = filename.split('_')[0].split('.')[0]
+            base_id = filename.split("_")[0].split(".")[0]
             gt_path = os.path.join(gt_dir, f"{base_id}.png")
-            
             if not os.path.exists(gt_path):
-                # Fallback to direct name matching
                 gt_path = os.path.join(gt_dir, filename)
                 if not os.path.exists(gt_path):
                     continue
-            
-            print(f"\n--- [{i+1}/{len(hazy_images)}] Dehazing: {filename} ---")
-            
+
             hazy_img = cv2.imread(hazy_path)
             gt_img = cv2.imread(gt_path)
-            if hazy_img is None or gt_img is None: continue
-            
-            # Ensure they are the same size for PSNR
+            if hazy_img is None or gt_img is None:
+                continue
+
+            # NEVER overwrite raw dataset files on disk; resize via temp copy if needed.
+            eval_input_path = hazy_path
+            tmp_resized = None
             if hazy_img.shape != gt_img.shape:
                 hazy_img = cv2.resize(hazy_img, (gt_img.shape[1], gt_img.shape[0]))
-                cv2.imwrite(hazy_path, hazy_img)
-            
-            deg_psnr = compute_psnr(gt_img, hazy_img)
-            print(f"Initial Hazy PSNR: {deg_psnr:.2f} dB")
-            
-            # Route through AI
-            start_t = time.time()
-            rest_path = run_scheduler(hazy_path)
-            
-            if rest_path is None or not os.path.exists(rest_path):
-                print("[ERROR] Scheduler failed to produce an output.")
-                continue
-                
-            rest_img = cv2.imread(rest_path)
-            rest_psnr = compute_psnr(gt_img, rest_img)
-            
-            process_time = time.time() - start_t
-            gain = rest_psnr - deg_psnr
-            
-            print(f"Restored PSNR: {rest_psnr:.2f} dB (Gain: +{gain:.2f} dB)")
-            print(f"Processing Time: {process_time:.2f}s")
-            
-            psnr_gains.append(gain)
-            total_time += process_time
-            
-            # Delete tmp restored image to save space
-            if os.path.exists(rest_path): os.remove(rest_path)
-            
-        if psnr_gains:
-            avg_gain = np.mean(psnr_gains)
-            print("\n" + "="*60)
-            print(f"  {subset.upper()} EVALUATION COMPLETE!")
-            print(f"  Average PSNR Gain : +{avg_gain:.2f} dB")
-            print(f"  Total AI Time     : {total_time:.2f} seconds")
-            print("="*60)
-            results.append({"Subset": f"RESIDE_{subset.capitalize()}", "Images": len(hazy_images), "Task": "Dehazing", "PSNR_Gain": avg_gain, "Avg_Time": total_time/len(hazy_images)})
+                tmp_resized = os.path.join(tmp_dir, f"reside_resized_{subset}_{i}.png")
+                cv2.imwrite(tmp_resized, hazy_img)
+                eval_input_path = tmp_resized
 
-    if results:
-        df = pd.DataFrame(results)
-        df.to_csv("reside_benchmark_results.csv", index=False)
-        print("✅ Saved results to reside_benchmark_results.csv")
+            base_ssim, base_psnr = compute_ssim_psnr(gt_img, hazy_img)
+
+            t0 = time.time()
+            res = run_three_stage_scheduler(eval_input_path, verbose=False)
+            dt = time.time() - t0
+            rest_path = res.get("output_path")
+
+            rest_ssim, rest_psnr = base_ssim, base_psnr
+            if rest_path and os.path.exists(rest_path):
+                rest_img = cv2.imread(rest_path)
+                if rest_img is not None:
+                    if rest_img.shape != gt_img.shape:
+                        rest_img = cv2.resize(rest_img, (gt_img.shape[1], gt_img.shape[0]))
+                    rest_ssim, rest_psnr = compute_ssim_psnr(gt_img, rest_img)
+                try:
+                    os.remove(rest_path)
+                except OSError:
+                    pass
+            if tmp_resized and os.path.exists(tmp_resized):
+                try:
+                    os.remove(tmp_resized)
+                except OSError:
+                    pass
+
+            row = {
+                "Subset": f"RESIDE_{subset.capitalize()}",
+                "file": filename,
+                "Base_PSNR": float(base_psnr),
+                "Rest_PSNR": float(rest_psnr),
+                "PSNR_Gain": float(rest_psnr - base_psnr),
+                "Base_SSIM": float(base_ssim),
+                "Rest_SSIM": float(rest_ssim),
+                "SSIM_Gain": float(rest_ssim - base_ssim),
+                "Runtime_s": float(dt),
+                "Primary_Detected": res.get("initial_detection", {}).get("primary", ""),
+                "Experts_Used": "|".join(res.get("experts_used", [])),
+                "Rollbacks": int(res.get("rollback_count", 0)),
+            }
+            sub_rows.append(row)
+            per_image_rows.append(row)
+
+        if sub_rows:
+            df_sub = pd.DataFrame(sub_rows)
+            summary = {
+                "Subset": f"RESIDE_{subset.capitalize()}",
+                "Images": len(sub_rows),
+                "Task": "Dehazing",
+                "Base_PSNR": round(float(df_sub["Base_PSNR"].mean()), 2),
+                "Rest_PSNR": round(float(df_sub["Rest_PSNR"].mean()), 2),
+                "PSNR_Gain": round(float(df_sub["PSNR_Gain"].mean()), 2),
+                "Base_SSIM": round(float(df_sub["Base_SSIM"].mean()), 4),
+                "Rest_SSIM": round(float(df_sub["Rest_SSIM"].mean()), 4),
+                "SSIM_Gain": round(float(df_sub["SSIM_Gain"].mean()), 4),
+                "Avg_Time": round(float(df_sub["Runtime_s"].mean()), 3),
+                "Total_Rollbacks": int(df_sub["Rollbacks"].sum()),
+            }
+            summary_rows.append(summary)
+            print(f"  PSNR: {summary['Base_PSNR']:.2f} -> {summary['Rest_PSNR']:.2f} ({summary['PSNR_Gain']:+.2f} dB)")
+            print(f"  SSIM: {summary['Base_SSIM']:.4f} -> {summary['Rest_SSIM']:.4f} ({summary['SSIM_Gain']:+.4f})")
+
+    if summary_rows:
+        pd.DataFrame(summary_rows).to_csv(os.path.join(args.results_dir, "reside_benchmark_summary.csv"), index=False)
+        pd.DataFrame(per_image_rows).to_csv(os.path.join(args.results_dir, "reside_benchmark_per_image.csv"), index=False)
+        print(f"Saved results to {args.results_dir}/reside_benchmark_summary.csv")
+
 
 if __name__ == "__main__":
     main()

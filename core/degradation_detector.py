@@ -23,27 +23,47 @@ def _estimate_lowlight(gray):
     return round(min(1.0, score), 3)
 
 def _estimate_jpeg(gray):
-    h, w = gray.shape
+    """Estimate 8x8 JPEG blocking artifacts across both horizontal and vertical axes."""
     gray_f = gray.astype(np.float32)
-    col_indices = list(range(7, w - 1, 8))
-    if len(col_indices) < 3: return 0.0
-    next_cols = [c + 1 for c in col_indices]
-    boundary_diffs = np.abs(gray_f[:, col_indices] - gray_f[:, next_cols])
-    avg_boundary = float(np.mean(boundary_diffs))
-    all_h_diffs = np.abs(np.diff(gray_f, axis=1))
-    avg_all = float(np.mean(all_h_diffs)) + 1e-6
-    ratio = avg_boundary / avg_all
-    # Increased sensitivity for JPEG (from /3.0 to /1.5)
-    score = max(0.0, min(1.0, (ratio - 1.0) / 1.5))
+
+    def _axis_ratio(arr):
+        n = arr.shape[1]
+        col_indices = list(range(7, n - 1, 8))
+        if len(col_indices) < 3:
+            return 1.0
+        next_cols = [c + 1 for c in col_indices]
+        boundary_diffs = np.abs(arr[:, col_indices] - arr[:, next_cols])
+        avg_boundary = float(np.mean(boundary_diffs))
+        all_diffs = np.abs(np.diff(arr, axis=1))
+        avg_all = float(np.mean(all_diffs)) + 1e-6
+        return avg_boundary / avg_all
+
+    ratio = 0.5 * (_axis_ratio(gray_f) + _axis_ratio(gray_f.T))
+    # Clean / non-JPEG images sit tightly around ratio ~ 0.99-1.02; JPEG Q<=20 exceeds 1.5-2.1.
+    score = max(0.0, min(1.0, (ratio - 1.05) / 1.0))
     return round(score, 3)
 
+
 def _estimate_noise(gray):
-    median = cv2.medianBlur(gray, 5)
-    residual = gray.astype(np.float32) - median.astype(np.float32)
-    noise_std = float(np.std(residual))
-    # Adjusted noise std threshold
-    score = min(1.0, noise_std / 20.0)
+    """
+    Estimate Gaussian/sensor noise using Immerkaer's robust 3x3 Laplacian operator.
+
+    Unlike a 5x5 median residual (which conflates blur edges, JPEG blocks, and rain
+    streaks with noise), Immerkaer's kernel cancels smooth regions and linear gradients
+    so AWGN cleanly separates from non-noise degradations.
+    """
+    h, w = gray.shape
+    if h < 3 or w < 3:
+        return 0.0
+    kernel = np.array([[1, -2, 1], [-2, 4, -2], [1, -2, 1]], dtype=np.float32)
+    conv = cv2.filter2D(gray.astype(np.float32), -1, kernel)
+    sigma = float(
+        np.sum(np.abs(conv)) * np.sqrt(0.5 * np.pi) / (6 * (w - 2) * (h - 2))
+    )
+    # Empirically: clean/blur/jpeg/haze/lowlight sit < 5.0; AWGN sigma=15..30 sits 13..22+.
+    score = max(0.0, min(1.0, (sigma - 5.0) / 15.0))
     return round(score, 3)
+
 
 def _estimate_haze_dcp(img_bgr: np.ndarray) -> float:
     base_score = compute_haze_score(img_bgr, patch_size=15)
@@ -55,11 +75,33 @@ def _estimate_haze_dcp(img_bgr: np.ndarray) -> float:
         base_score *= 0.5  # Likely false positive (e.g. textured/noisy scene)
     return round(base_score, 3)
 
+
 def _estimate_rain(gray: np.ndarray) -> float:
-    kernel   = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 15))
-    tophat   = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel)
-    mean_val = float(np.mean(tophat))
-    score    = min(1.0, mean_val / 20.0)
+    """
+    Estimate directional rain streaks using 4-orientation morphological top-hats.
+
+    A single vertical (1x15) top-hat mistakes isotropic AWGN for rain=1.0 because
+    high-frequency pixel noise raises every orientation equally. Measuring across
+    0°, 90°, +45°, and -45° lets us gate by directional anisotropy so isotropic
+    noise yields ~0.0 while true directional rain streaks retain high score.
+    """
+    k_size = 15
+    kernels = [
+        cv2.getStructuringElement(cv2.MORPH_RECT, (1, k_size)),   # vertical
+        cv2.getStructuringElement(cv2.MORPH_RECT, (k_size, 1)),   # horizontal
+        np.eye(k_size, dtype=np.uint8),                           # +45 deg diagonal
+        np.fliplr(np.eye(k_size, dtype=np.uint8)),                # -45 deg diagonal
+    ]
+    responses = [float(np.mean(cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, k))) for k in kernels]
+    hi = max(responses)
+    lo = min(responses)
+    aniso = (hi - lo) / (hi + 1e-6)
+
+    # Streak magnitude above background texture/blur floor (blur/smoke/RESIDE sit < 5.0)
+    strength = max(0.0, min(1.0, (hi - 6.0) / 18.0))
+    # Directional anisotropy gate (isotropic AWGN sits at ~0.01-0.11 -> gated to 0.0)
+    aniso_gate = max(0.0, min(1.0, (aniso - 0.12) / 0.10))
+    score = strength * aniso_gate
     return round(score, 3)
 
 
@@ -76,7 +118,11 @@ def detect_degradation(image_path, verbose: bool = True):
     if image is None:
         return {
             "primary": "sr", "confidence": 0.5,
-            "scores": {"blur": 0.0, "sr": 0.5, "jpeg": 0.0, "denoise": 0.0, "lowlight": 0.0}
+            "scores": {
+                "blur": 0.0, "sr": 0.5, "jpeg": 0.0,
+                "denoise": 0.0, "lowlight": 0.0, "haze": 0.0, "rain": 0.0,
+            },
+            "image_size": None,
         }
 
     height, width = image.shape[:2]
@@ -90,26 +136,31 @@ def detect_degradation(image_path, verbose: bool = True):
     haze_score     = _estimate_haze_dcp(image)
     rain_score     = _estimate_rain(gray)
 
-    # ── Calibrate scores to avoid misclassifications ──────────
-    if rain_score > 0.40:
-        denoise_score = 0.0
-    elif denoise_score > 0.50 or jpeg_score > 0.30:
-        rain_score = 0.0
-        
-    if haze_score > 0.30:
-        rain_score = 0.0
+    # ── Calibrate cross-signal interactions (preserve mixed degradations) ──
+    # Do NOT zero out denoise_score on high rain_score: MiO100 / real-world images
+    # frequently combine noise + rain. Only attenuate rain when another artifact
+    # (8x8 JPEG grid lines or strong isotropic noise) explains the high-freq response.
+    if jpeg_score > 0.30:
+        rain_score *= 0.25
+    if denoise_score > 0.70 and rain_score < 0.35:
+        rain_score *= 0.25
+
+    if haze_score > 0.35 and rain_score < 0.30:
+        rain_score *= 0.5
 
     if lowlight_score > 0.40:
         blur_score *= 0.5
     if haze_score > 0.45:
         blur_score *= 0.5
-        
+
     if max([blur_score, jpeg_score, denoise_score, lowlight_score, haze_score, rain_score]) > 0.25:
         sr_score = 0.0
-        
-    # Boosting targeted signals just enough to separate them cleanly on academic benchmarks
-    if denoise_score > 0.6: jpeg_score *= 0.5
-    if blur_score > 0.6: jpeg_score *= 0.5
+
+    # Mildly suppress spurious JPEG ratio shifts under heavy noise or blur
+    if denoise_score > 0.6:
+        jpeg_score *= 0.5
+    if blur_score > 0.6:
+        jpeg_score *= 0.5
 
     scores = {
         "blur":     round(blur_score, 3),

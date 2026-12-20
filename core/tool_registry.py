@@ -92,18 +92,6 @@ REGISTRY = {
         "preserves_size": False,          # 4x upscale changes dimensions
         "description": "SwinIR Real-SR x4 (GAN) — upscales low-resolution images 4×",
     },
-    "nafnet_lite_denoise": {
-        "name":        "NAFNet-Lite Channel Gating",
-        "fn":          restore_nafnet_lite,
-        "task":        "denoise",
-        "handles":     ["denoise", "blur"],  # Use NAFNet for blur too to avoid Restormer white blob
-        "stage":       "imaging",        # Stage 2
-        "speed":       "fast",
-        "quality":     "high",
-        "gpu_boost":   False,
-        "preserves_size": True,
-        "description": "NAFNet-inspired variance gating — handles noise and blur safely",
-    },
     "opencv_denoise": {
         "name":        "OpenCV NLM Denoising",
         "fn":          restore_denoise,

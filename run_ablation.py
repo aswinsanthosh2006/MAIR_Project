@@ -1,120 +1,127 @@
 import os
+import sys
 import glob
 import time
-import copy
+import argparse
+import numpy as np
 import pandas as pd
 import cv2
 
-# Import necessary modules from MAIR+ v2
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scheduler.scheduler import run_three_stage_scheduler
-from core.tool_registry import REGISTRY
 from evaluation.quality_evaluator import _compute_ssim_psnr as compute_ssim_psnr
 
-# We'll monkeypatch for ablations
-import scheduler.scheduler as sched_module
-import core.degradation_detector as detector_module
-
-BASE_DIR = "datasets/academic_subsets/BSD68_subset"
-deg_dir = os.path.join(BASE_DIR, "degraded")
-gt_dir = os.path.join(BASE_DIR, "ground_truth")
-
-images = glob.glob(os.path.join(deg_dir, "*.png"))
-# Run on ALL images for rigorous ablation
-# images = images[:20]
 
 def eval_image(deg_path, gt_path, **scheduler_kwargs):
     gt_img = cv2.imread(gt_path)
     deg_img = cv2.imread(deg_path)
-    if gt_img is None or deg_img is None: return 0, 0
+    if gt_img is None or deg_img is None:
+        return None
+    if deg_img.shape != gt_img.shape:
+        deg_img = cv2.resize(deg_img, (gt_img.shape[1], gt_img.shape[0]))
     base_ssim, base_psnr = compute_ssim_psnr(gt_img, deg_img)
-    
+
     t0 = time.time()
     result = run_three_stage_scheduler(deg_path, verbose=False, **scheduler_kwargs)
+    dt = time.time() - t0
     rest_path = result.get("output_path")
-    
+
+    rest_ssim, rest_psnr = base_ssim, base_psnr
     if rest_path and os.path.exists(rest_path):
         rest_img = cv2.imread(rest_path)
         if rest_img is not None:
             if rest_img.shape != gt_img.shape:
                 rest_img = cv2.resize(rest_img, (gt_img.shape[1], gt_img.shape[0]))
             rest_ssim, rest_psnr = compute_ssim_psnr(gt_img, rest_img)
-        else:
-            rest_ssim, rest_psnr = base_ssim, base_psnr
-    else:
-        rest_ssim, rest_psnr = base_ssim, base_psnr
-        
-    return rest_psnr - base_psnr, rest_ssim - base_ssim
 
-def run_ablation(name, setup_fn, teardown_fn, **kwargs):
-    print(f"\n--- Running: {name} ---")
-    setup_fn()
-    psnr_gains = []
-    ssim_gains = []
-    
-    for deg_path in images:
-        basename = os.path.basename(deg_path)
-        gt_path = os.path.join(gt_dir, basename)
-        p_gain, s_gain = eval_image(deg_path, gt_path, **kwargs)
-        psnr_gains.append(p_gain)
-        ssim_gains.append(s_gain)
-        
-    teardown_fn()
-    
-    avg_psnr = sum(psnr_gains) / len(psnr_gains)
-    avg_ssim = sum(ssim_gains) / len(ssim_gains)
-    print(f"Result: PSNR Gain = +{avg_psnr:.2f} dB, SSIM Gain = +{avg_ssim:.3f}")
-    return avg_psnr, avg_ssim
+    return {
+        "file": os.path.basename(deg_path),
+        "base_psnr": float(base_psnr),
+        "rest_psnr": float(rest_psnr),
+        "psnr_gain": float(rest_psnr - base_psnr),
+        "base_ssim": float(base_ssim),
+        "rest_ssim": float(rest_ssim),
+        "ssim_gain": float(rest_ssim - base_ssim),
+        "runtime_s": float(dt),
+        "rollback_count": int(result.get("rollback_count", 0)),
+        "experts_used": "|".join(result.get("experts_used", [])),
+    }
 
-results = {}
 
-# 1. Full MAIR+ v2
-results["Full MAIR+ v2"] = run_ablation("Full MAIR+ v2", lambda: None, lambda: None, use_memory=True)
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--subset-dir", default="datasets/academic_subsets/BSD68_subset")
+    parser.add_argument("--results-dir", default="results")
+    parser.add_argument("--max-images", type=int, default=0)
+    args = parser.parse_args()
 
-# 2. - Quality Gate
-old_qg = sched_module.QUALITY_GATE_MIN
-def setup_no_qg(): sched_module.QUALITY_GATE_MIN = -100.0
-def teardown_no_qg(): sched_module.QUALITY_GATE_MIN = old_qg
-results["- Quality Gate"] = run_ablation("- Quality Gate", setup_no_qg, teardown_no_qg, use_memory=True)
+    os.makedirs(args.results_dir, exist_ok=True)
+    deg_dir = os.path.join(args.subset_dir, "degraded")
+    gt_dir = os.path.join(args.subset_dir, "ground_truth")
+    images = sorted(glob.glob(os.path.join(deg_dir, "*.png")))
+    if args.max_images > 0:
+        images = images[:args.max_images]
 
-# 3. - Re-detection
-old_detect = detector_module.detect_degradation
-def mock_detect(*args, **kwargs):
-    # If it's a re-detection (verbose=False inside loop), return empty scores to simulate no updates
-    if not kwargs.get('verbose', True):
-        return {"primary": "none", "confidence": 0.0, "scores": {}, "image_size": None}
-    return old_detect(*args, **kwargs)
+    configs = [
+        ("Full MAIR+ v2",      dict(use_memory=True,  use_quality_gate=True,  use_redetection=True,  disabled_experts=None)),
+        ("- Quality Gate",     dict(use_memory=True,  use_quality_gate=False, use_redetection=True,  disabled_experts=None)),
+        ("- Re-detection",     dict(use_memory=True,  use_quality_gate=True,  use_redetection=False, disabled_experts=None)),
+        ("- CaseStore Memory", dict(use_memory=False, use_quality_gate=True,  use_redetection=True,  disabled_experts=None)),
+        ("- DCP Expert",       dict(use_memory=True,  use_quality_gate=True,  use_redetection=True,  disabled_experts={"dcp_dehaze"})),
+        ("- Wiener Expert",    dict(use_memory=True,  use_quality_gate=True,  use_redetection=True,  disabled_experts={"wiener_deblur"})),
+    ]
 
-def setup_no_redetect(): detector_module.detect_degradation = mock_detect
-def teardown_no_redetect(): detector_module.detect_degradation = old_detect
-results["- Re-detection"] = run_ablation("- Re-detection", setup_no_redetect, teardown_no_redetect, use_memory=True)
+    summary_rows = []
+    per_image_rows = []
 
-# 4. - CaseStore
-results["- CaseStore Memory"] = run_ablation("- CaseStore Memory", lambda: None, lambda: None, use_memory=False)
+    for name, kwargs in configs:
+        print(f"\n--- Running: {name} ({len(images)} images) ---")
+        rows = []
+        for deg_path in images:
+            gt_path = os.path.join(gt_dir, os.path.basename(deg_path))
+            if not os.path.exists(gt_path):
+                continue
+            r = eval_image(deg_path, gt_path, **kwargs)
+            if r is None:
+                continue
+            r["config"] = name
+            rows.append(r)
+            per_image_rows.append(r)
 
-# 5. - DCP Expert
-def setup_no_dcp():
-    if 'dark_channel_dehaze' in REGISTRY:
-        REGISTRY['dark_channel_dehaze']['handles'] = []
-def teardown_no_dcp():
-    if 'dark_channel_dehaze' in REGISTRY:
-        REGISTRY['dark_channel_dehaze']['handles'] = ['haze']
-results["- DCP Expert"] = run_ablation("- DCP Expert", setup_no_dcp, teardown_no_dcp, use_memory=True)
+        avg_p = float(np.mean([r["psnr_gain"] for r in rows])) if rows else 0.0
+        avg_s = float(np.mean([r["ssim_gain"] for r in rows])) if rows else 0.0
+        rollbacks = sum(r["rollback_count"] for r in rows)
+        print(f"Result: PSNR Gain = {avg_p:+.2f} dB, SSIM Gain = {avg_s:+.4f}, rollbacks={rollbacks}")
+        summary_rows.append({
+            "Configuration": name,
+            "n": len(rows),
+            "Base_PSNR": float(np.mean([r["base_psnr"] for r in rows])) if rows else 0.0,
+            "Rest_PSNR": float(np.mean([r["rest_psnr"] for r in rows])) if rows else 0.0,
+            "PSNR_Gain": avg_p,
+            "Base_SSIM": float(np.mean([r["base_ssim"] for r in rows])) if rows else 0.0,
+            "Rest_SSIM": float(np.mean([r["rest_ssim"] for r in rows])) if rows else 0.0,
+            "SSIM_Gain": avg_s,
+            "Rollbacks": rollbacks,
+            "Avg_Time_s": float(np.mean([r["runtime_s"] for r in rows])) if rows else 0.0,
+        })
 
-# 6. - Wiener Expert
-def setup_no_wiener():
-    if 'wiener_deconv' in REGISTRY:
-        REGISTRY['wiener_deconv']['handles'] = []
-def teardown_no_wiener():
-    if 'wiener_deconv' in REGISTRY:
-        REGISTRY['wiener_deconv']['handles'] = ['blur']
-results["- Wiener Expert"] = run_ablation("- Wiener Expert", setup_no_wiener, teardown_no_wiener, use_memory=True)
+    summary_rows.append({
+        "Configuration": "Detector Only (no routing)",
+        "n": len(images),
+        "Base_PSNR": summary_rows[0]["Base_PSNR"] if summary_rows else 0.0,
+        "Rest_PSNR": summary_rows[0]["Base_PSNR"] if summary_rows else 0.0,
+        "PSNR_Gain": 0.0,
+        "Base_SSIM": summary_rows[0]["Base_SSIM"] if summary_rows else 0.0,
+        "Rest_SSIM": summary_rows[0]["Base_SSIM"] if summary_rows else 0.0,
+        "SSIM_Gain": 0.0,
+        "Rollbacks": 0,
+        "Avg_Time_s": 0.0,
+    })
 
-# 7. Detector Only
-results["Detector Only (no routing)"] = (0.00, 0.000)
+    pd.DataFrame(summary_rows).to_csv(os.path.join(args.results_dir, "single_ablation_summary.csv"), index=False)
+    pd.DataFrame(per_image_rows).to_csv(os.path.join(args.results_dir, "single_ablation_per_image.csv"), index=False)
+    print(f"\nSaved to {args.results_dir}/single_ablation_summary.csv")
 
-print("\n\n=== ABLATION RESULTS ===")
-for k, v in results.items():
-    print(f"{k}: +{v[0]:.2f} dB / +{v[1]:.3f} SSIM")
 
-df = pd.DataFrame([{"Configuration": k, "PSNR_Gain": v[0], "SSIM_Gain": v[1]} for k, v in results.items()])
-df.to_csv("ablation_results.csv", index=False)
+if __name__ == "__main__":
+    main()

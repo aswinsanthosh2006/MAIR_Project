@@ -33,7 +33,7 @@ import shutil
 import time
 from datetime import datetime
 
-from core.degradation_detector  import detect_degradation
+import core.degradation_detector as _detector_mod
 from core.restoration_context   import RestorationContext
 from core.tool_registry         import (
     REGISTRY, STAGE_ORDER, get_experts_for_stage, list_all as list_registry
@@ -61,12 +61,12 @@ STAGE_THRESHOLD_DEFAULT = 0.20
 # Minimum expert confidence within an active stage
 EXPERT_THRESHOLD = 0.20
 
-# Quality gate: reject stage if SSIM(pre-stage, post-stage) < this (C4)
-# 0.50 catches catastrophic expert failures (extreme CLAHE) while
-# allowing legitimate restoration changes (denoising SSIM ~0.75)
-# NOTE: Lowered to 0.00 because using SSIM against a degraded input image 
-# penalizes experts like DCP that massively (and correctly) alter the image!
-QUALITY_GATE_MIN = 0.00
+# Quality gate: reject stage if composite quality(pre-stage, post-stage) < this (C4).
+# Set to 0.00 only when disabling the gate; use `use_quality_gate=False` or
+# `quality_gate_min=0.0` explicitly for ablations rather than mutating this constant.
+# 0.50 catches catastrophic expert failures (e.g., extreme contrast blowup/artifacts)
+# while allowing legitimate restoration changes (denoising, dehazing, deblurring).
+QUALITY_GATE_MIN = 0.50
 
 
 def _load_stage_thresholds() -> dict:
@@ -113,11 +113,12 @@ def _stage_is_active(stage: str, scores: dict, thresholds: dict | None = None) -
 
 
 def _select_stage_experts(
-    stage:        str,
-    scores:       dict,
-    memory_bias:  dict | None = None,   # C9
-    image_size:   dict | None = None,   # C11
-    thresholds:   dict | None = None,   # C8
+    stage:            str,
+    scores:           dict,
+    memory_bias:      dict | None = None,   # C9
+    image_size:       dict | None = None,   # C11
+    thresholds:       dict | None = None,   # C8
+    disabled_experts: set[str] | None = None,
 ) -> list:
     """
     Select and rank experts for a given stage based on degradation scores.
@@ -134,11 +135,14 @@ def _select_stage_experts(
     stage_entries   = get_experts_for_stage(stage)
     pixel_count     = image_size["pixels"] if image_size else None
     bias            = memory_bias or {}
+    disabled        = set(disabled_experts or ())
 
     candidate_scores = []
     stage_confidence = 0.0   # max confidence across all degradations in this stage
 
     for key, entry in stage_entries:
+        if key in disabled:
+            continue
         best_conf = max(scores.get(t, 0.0) for t in entry["handles"])
         if best_conf < stage_threshold:
             continue
@@ -188,13 +192,17 @@ def _label(score):
 # ─────────────────────────────────────────────────────────────
 
 def run_three_stage_scheduler(
-    input_path:      str,
-    max_attempts:    int  = 2,
-    verbose:         bool = True,
-    voting:          bool = False,   # C12: run top-2 experts, keep best
-    use_memory:      bool = True,    # C9:  use case-based memory planning
-    budget_seconds:  float | None = None,  # C11: time budget
-    clinical_eval:   bool = False
+    input_path:       str,
+    max_attempts:     int  = 2,
+    verbose:          bool = True,
+    voting:           bool = False,   # C12: run top-2 experts, keep best
+    use_memory:       bool = True,    # C9:  use case-based memory planning
+    budget_seconds:   float | None = None,  # C11: time budget
+    clinical_eval:    bool = False,
+    use_quality_gate: bool = True,    # C4:  enable/disable quality gate cleanly
+    quality_gate_min: float | None = None,  # C4: override floor (default QUALITY_GATE_MIN)
+    use_redetection:  bool = True,    # C2:  enable/disable inter-stage re-detection
+    disabled_experts: set[str] | list[str] | None = None,  # ablation helper
 ) -> dict:
     """
     Run the MAIR+ v2 three-stage restoration pipeline.
@@ -250,11 +258,21 @@ def run_three_stage_scheduler(
     iter_ctx = IterativeContext()
 
     # ── STEP 1: Initial degradation detection ─────────────────
-    degradation_result = detect_degradation(input_path)
-    scores:     dict[str, float]          = degradation_result["scores"]
+    degradation_result = _detector_mod.detect_degradation(input_path, verbose=verbose)
+    scores:     dict[str, float]          = dict(degradation_result["scores"])
     primary:    str                       = degradation_result["primary"]
     confidence: float                     = degradation_result["confidence"]
     image_size: dict[str, int] | None     = degradation_result.get("image_size")  # C11
+    initial_detection                     = {
+        "primary": primary,
+        "confidence": confidence,
+        "scores": dict(scores),
+        "image_size": image_size,
+    }
+    disabled_set = set(disabled_experts or ())
+    effective_gate_min = (
+        QUALITY_GATE_MIN if quality_gate_min is None else float(quality_gate_min)
+    )
 
     _log(f"\n[Scheduler] Primary  : {primary}  (conf: {confidence:.3f})")
     _log(f"[Scheduler] Scores   : { {k: f'{v:.3f}' for k,v in scores.items() if k != 'image_size'} }")
@@ -265,6 +283,8 @@ def run_three_stage_scheduler(
     current_path     = input_path
     stage_results    = {}
     invocation_count = 0
+    experts_used     = []
+    rollback_count   = 0
 
     for stage in STAGE_ORDER:
         stage_label     = stage.upper()
@@ -298,6 +318,7 @@ def run_three_stage_scheduler(
             memory_bias=memory_bias,
             image_size=image_size,
             thresholds=thresholds,
+            disabled_experts=disabled_set,
         )
         if not ranked:
             _log(f"\n[Scheduler] Stage {stage_label:12} No experts qualify — skipping")
@@ -392,26 +413,31 @@ def run_three_stage_scheduler(
         stage_score = ctx.best_quality_score
         rolled_back = False
         pre_stage_quality = None
+        pre_stage_path = current_path
 
         if stage_best:
-            # Bug 1 fix: use stage_score directly as an absolute floor.
-            # stage_score = composite quality of expert output vs. pre-stage image.
-            # Accept if score >= QUALITY_GATE_MIN (0.50). This catches catastrophic
-            # expert failures while allowing legitimate structural changes from restoration.
-            # Previously was: gate.should_accept(1.0, stage_score) which used a
-            # relative ratio of stage_score/1.0 = stage_score — same math but clearer
-            # intent and avoids misuse of the relative QualityGate API.
-            accepted = (stage_score is not None and stage_score >= QUALITY_GATE_MIN)
-            decision = (
-                f"Quality gate: {'ACCEPT' if accepted else 'ROLLBACK'}  |  "
-                f"score={stage_score:.4f}  threshold={QUALITY_GATE_MIN}"
-            )
+            if not use_quality_gate:
+                accepted = True
+                decision = (
+                    f"Quality gate: BYPASSED (use_quality_gate=False)  |  "
+                    f"score={stage_score:.4f}" if stage_score is not None else
+                    "Quality gate: BYPASSED (use_quality_gate=False)"
+                )
+            else:
+                accepted = (stage_score is not None and stage_score >= effective_gate_min)
+                decision = (
+                    f"Quality gate: {'ACCEPT' if accepted else 'ROLLBACK'}  |  "
+                    f"score={stage_score:.4f}  threshold={effective_gate_min:.2f}"
+                    if stage_score is not None else
+                    f"Quality gate: ROLLBACK  |  score=None  threshold={effective_gate_min:.2f}"
+                )
             _log(f"[Scheduler] {decision}")
 
             if accepted:
                 _log(f"[Scheduler] Stage {stage_label} → accepted: {stage_best}  (score={stage_score:.4f})")
-                prev_path  = current_path
                 current_path = stage_best
+                if ctx.best_expert_key:
+                    experts_used.append(ctx.best_expert_key)
 
                 # C9: Record successful case in memory
                 if memory_store is not None and stage_score is not None and ctx.best_expert_key:
@@ -425,26 +451,28 @@ def run_three_stage_scheduler(
                         _log(f"[Scheduler] Memory: recorded case for {ctx.best_expert_key} (q={stage_score:.4f})")
 
                 # C2: Iterative re-detection on accepted output (silent — verbose=False)
-                try:
-                    redet_result  = detect_degradation(current_path, verbose=False)
-                    redet_scores: dict[str, float] = redet_result["scores"]
-                    iter_ctx.add(stage, scores, redet_scores)
-                    scores = redet_scores   # update scores for remaining stages
-                    _log(f"[Scheduler] Re-detection after {stage_label}: primary={redet_result['primary']}")
-                except Exception as e:
-                    _log(f"[Scheduler] Re-detection failed: {e}")
+                if use_redetection:
+                    try:
+                        redet_result  = _detector_mod.detect_degradation(current_path, verbose=False)
+                        redet_scores: dict[str, float] = dict(redet_result["scores"])
+                        iter_ctx.add(stage, scores, redet_scores)
+                        scores = redet_scores   # update scores for remaining stages
+                        _log(f"[Scheduler] Re-detection after {stage_label}: primary={redet_result['primary']}")
+                    except Exception as e:
+                        _log(f"[Scheduler] Re-detection failed: {e}")
 
             else:
-                _log(f"[Scheduler] Stage {stage_label} → ROLLED BACK (quality gate rejected, score={stage_score:.4f} < {QUALITY_GATE_MIN})")
+                _log(f"[Scheduler] Stage {stage_label} → ROLLED BACK (quality gate rejected, score={stage_score} < {effective_gate_min:.2f})")
                 rolled_back = True
+                rollback_count += 1
         else:
             _log(f"[Scheduler] Stage {stage_label} → all experts failed, passing through unchanged")
 
-        # LPIPS for stage result (C6) — evaluate full quality if available
+        # LPIPS for stage result (C6) — compare pre-stage vs accepted post-stage output
         lpips_val = None
-        if stage_best and not rolled_back:
+        if stage_best and not rolled_back and pre_stage_path != stage_best:
             try:
-                qfull    = evaluate_quality_full(current_path, stage_best) if current_path != stage_best else None
+                qfull     = evaluate_quality_full(pre_stage_path, stage_best)
                 lpips_val = qfull["lpips"] if qfull else None
             except Exception:
                 pass
@@ -495,6 +523,10 @@ def run_three_stage_scheduler(
         "invocation_count":     invocation_count,
         "memory_bias_applied":  memory_bias_applied,
         "iterative_context":    iter_ctx.summary(),
+        "initial_detection":    initial_detection,
+        "final_scores":         dict(scores),
+        "experts_used":         experts_used,
+        "rollback_count":       rollback_count,
     }
 
 
@@ -534,7 +566,7 @@ def run_scheduler(
     _log("   MAIR SCHEDULER ACTIVATED  [legacy mode]")
     _log("=" * 50)
 
-    degradation_result = detect_degradation(input_path)
+    degradation_result = _detector_mod.detect_degradation(input_path, verbose=verbose)
     primary    = degradation_result["primary"]
     confidence = degradation_result["confidence"]
     scores     = degradation_result["scores"]

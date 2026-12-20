@@ -1,6 +1,6 @@
 # MAIR+ v2 — Contribution Summary
 ## Multi-Agent Intelligent Image Restoration
-### *Paper Replication + 12 Original Contributions*
+### *Paper Replication + 13 Original Contributions*
 
 > **Paper:** Jiang et al., "Multi-Agent Image Restoration," IJCV 2026  
 > **Implementation:** Full replication of the Three-Stage Framework + v2 extensions
@@ -24,7 +24,7 @@ The original MAIR paper is faithfully replicated, including:
 
 ---
 
-## Our 12 Original Contributions (C1–C12)
+## Our 13 Original Contributions (C1–C13)
 
 | ID | Contribution Name | Files | What It Does | Paper Improvement |
 |----|------------------|-------|--------------|-------------------|

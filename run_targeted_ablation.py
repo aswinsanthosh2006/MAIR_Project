@@ -23,20 +23,32 @@ def eval_image(deg_path, gt_path, force_degradation, **kwargs):
             "image_size": {"width": 256, "height": 256, "pixels": 65536}
         }
     
-    import scheduler.scheduler as sched_mod
-    sched_mod.detect_degradation = mock_detect
+    import core.degradation_detector as _det_mod
+    old_detect = _det_mod.detect_degradation
+    def mock_detect(path, **k):
+        return {
+            "primary": force_degradation,
+            "confidence": 1.0,
+            "scores": {force_degradation: 1.0},
+            "image_size": {"width": 256, "height": 256, "pixels": 65536},
+        }
+
+    _det_mod.detect_degradation = mock_detect
     
     gt_img = cv2.imread(gt_path)
     deg_img = cv2.imread(deg_path)
-    if gt_img is None or deg_img is None: return 0, 0
+    if gt_img is None or deg_img is None:
+        _det_mod.detect_degradation = old_detect
+        return 0, 0
     base_ssim, base_psnr = compute_ssim_psnr(gt_img, deg_img)
     
     # Run pipeline (with forced detector)
-    result = run_three_stage_scheduler(deg_path, verbose=False, **kwargs)
+    try:
+        result = run_three_stage_scheduler(deg_path, verbose=False, use_redetection=False, **kwargs)
+    finally:
+        # Teardown mock
+        _det_mod.detect_degradation = old_detect
     rest_path = result.get("output_path")
-    
-    # Teardown mock
-    sched_mod.detect_degradation = old_detect
     
     if rest_path and os.path.exists(rest_path):
         rest_img = cv2.imread(rest_path)
