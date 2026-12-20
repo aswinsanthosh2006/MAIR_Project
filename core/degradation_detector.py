@@ -153,9 +153,9 @@ def detect_degradation(image_path, verbose: bool = True):
     if haze_score > 0.45:
         blur_score *= 0.5
 
-    if max([blur_score, jpeg_score, denoise_score, lowlight_score, haze_score, rain_score]) > 0.25:
-        sr_score = 0.0
-
+    # Keep sr_score strictly tied to image resolution (< 200k px) so
+    # multi-degradation low-res inputs (e.g., MiO100 blur+LR, rain+LR, haze+LR)
+    # still receive super-resolution after denoise/deblur/scene cleanup.
     # Mildly suppress spurious JPEG ratio shifts under heavy noise or blur
     if denoise_score > 0.6:
         jpeg_score *= 0.5

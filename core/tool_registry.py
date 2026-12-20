@@ -39,6 +39,18 @@ from experts.fastjpeg_expert        import restore_fast_jpeg         # C12
 from experts.zero_dce_expert        import restore as restore_zero_dce     # Phase 3
 from experts.deraining_expert       import restore as restore_derain        # Phase 3
 from experts.nafnet_lite_expert     import restore as restore_nafnet_lite   # Phase 3
+from experts.adaptive_fdiff_expert  import (                                # Phase 3: Adaptive FDiff + DCP
+    restore_adaptive_fdiff_only,
+    restore_adaptive_fdiff_dcp,
+)
+from experts._restormer_runner      import (                                # Phase 3: GPU Restormer specialists
+    restore_motion_deblur  as restore_restormer_motion,
+    restore_defocus_deblur as restore_restormer_defocus,
+    restore_blind_denoise  as restore_restormer_denoise,
+    restore_derain         as restore_restormer_derain,
+)
+from experts.fbcnn_jpeg_expert      import restore_fbcnn_jpeg               # Phase 3: Blind color JPEG
+from experts.zerodce_nn_expert      import restore_zerodce_nn               # Phase 3: Pretrained Zero-DCE CNN
 
 
 # ─────────────────────────────────────────────────────────────
@@ -214,7 +226,147 @@ REGISTRY = {
         "quality":     "high",
         "gpu_boost":   False,
         "preserves_size": True,
+        "profile":     "edge",
         "description": "NAFNet-inspired variance gating — better than NLM on textures, no weights",
+    },
+    # ── Phase 3: Adaptive FDiff + DCP Fusion (Haze / Laparoscopic Smoke) ────
+    "adaptive_fdiff": {
+        "name":        "Adaptive FDiff (Frequency-Domain Dehaze)",
+        "fn":          restore_adaptive_fdiff_only,
+        "task":        "haze",
+        "handles":     ["haze"],
+        "stage":       "scene",
+        "speed":       "fast",
+        "quality":     "high",
+        "gpu_boost":   False,
+        "preserves_size": True,
+        "profile":     "edge",
+        "description": "Adaptive Fourier veil suppression with noise-gated detail preservation",
+    },
+    "adaptive_fdiff_dcp": {
+        "name":        "Adaptive FDiff + DCP Fusion",
+        "fn":          restore_adaptive_fdiff_dcp,
+        "task":        "haze",
+        "handles":     ["haze"],
+        "stage":       "scene",
+        "speed":       "fast",
+        "quality":     "very_high",
+        "gpu_boost":   False,
+        "preserves_size": True,
+        "profile":     "both",
+        "description": "Spatially adaptive fusion of sky-safe DCP and Adaptive FDiff for haze & surgical smoke",
+    },
+    # ── Phase 3: SOTA GPU Specialists (MAIR++-Full profile) ─────────────────
+    "fbcnn_jpeg": {
+        "name":        "FBCNN Blind Color JPEG-CAR",
+        "fn":          restore_fbcnn_jpeg,
+        "task":        "jpeg",
+        "handles":     ["jpeg"],
+        "stage":       "compression",
+        "speed":       "fast",
+        "quality":     "very_high",
+        "gpu_boost":   True,
+        "preserves_size": True,
+        "profile":     "full",
+        "description": "Blind color JPEG artifact removal (auto-estimates Q=10..90)",
+    },
+    "restormer_denoise": {
+        "name":        "Restormer Blind Color Denoising",
+        "fn":          restore_restormer_denoise,
+        "task":        "denoise",
+        "handles":     ["denoise"],
+        "stage":       "imaging",
+        "speed":       "medium",
+        "quality":     "very_high",
+        "gpu_boost":   True,
+        "preserves_size": True,
+        "profile":     "full",
+        "description": "Restormer blind Gaussian color denoiser (sigma 15..50)",
+    },
+    "restormer_motion_deblur": {
+        "name":        "Restormer Motion Deblurring",
+        "fn":          restore_restormer_motion,
+        "task":        "blur",
+        "handles":     ["blur"],
+        "stage":       "imaging",
+        "speed":       "medium",
+        "quality":     "very_high",
+        "gpu_boost":   True,
+        "preserves_size": True,
+        "profile":     "full",
+        "description": "Restormer motion deblurring transformer (CUDA-cached, tiled)",
+    },
+    "restormer_defocus_deblur": {
+        "name":        "Restormer Defocus Deblurring",
+        "fn":          restore_restormer_defocus,
+        "task":        "blur",
+        "handles":     ["blur"],
+        "stage":       "imaging",
+        "speed":       "medium",
+        "quality":     "very_high",
+        "gpu_boost":   True,
+        "preserves_size": True,
+        "profile":     "full",
+        "description": "Restormer single-image defocus deblurring transformer",
+    },
+    "restormer_derain": {
+        "name":        "Restormer Deraining",
+        "fn":          restore_restormer_derain,
+        "task":        "rain",
+        "handles":     ["rain"],
+        "stage":       "scene",
+        "speed":       "medium",
+        "quality":     "very_high",
+        "gpu_boost":   True,
+        "preserves_size": True,
+        "profile":     "full",
+        "description": "Restormer rain streak removal transformer (CUDA-cached, tiled)",
+    },
+    "zerodce_nn": {
+        "name":        "Zero-DCE Pretrained Neural Enhancement",
+        "fn":          restore_zerodce_nn,
+        "task":        "lowlight",
+        "handles":     ["lowlight"],
+        "stage":       "scene",
+        "speed":       "very_fast",
+        "quality":     "very_high",
+        "gpu_boost":   True,
+        "preserves_size": True,
+        "profile":     "full",
+        "description": "Official pretrained Zero-DCE CNN curve estimation (CVPR 2020)",
+    },
+}
+
+
+# Sub-task execution priority inside each stage for multi-degradation inputs.
+# Compression: jpeg
+# Imaging:     denoise -> blur -> sr (never upscale noise/blur!)
+# Scene:       rain -> haze -> lowlight (remove streaks/veil before brightening!)
+STAGE_TASK_ORDER = {
+    "compression": ["jpeg"],
+    "imaging":     ["denoise", "blur", "sr"],
+    "scene":       ["rain", "haze", "lowlight"],
+}
+
+# Preferred single expert per task for MAIR++-Full vs MAIR++-Edge profiles.
+PROFILE_PREFERRED_EXPERTS = {
+    "full": {
+        "jpeg":     "fbcnn_jpeg",
+        "denoise":  "restormer_denoise",
+        "blur":     "restormer_motion_deblur",
+        "sr":       "swinir_sr",
+        "rain":     "restormer_derain",
+        "haze":     "adaptive_fdiff_dcp",
+        "lowlight": "zerodce_nn",
+    },
+    "edge": {
+        "jpeg":     "opencv_fast_jpeg",
+        "denoise":  "nafnet_lite_denoise",
+        "blur":     "wiener_deblur",
+        "sr":       "swinir_sr",
+        "rain":     "freq_derain",
+        "haze":     "adaptive_fdiff_dcp",
+        "lowlight": "zero_dce_lowlight",
     },
 }
 

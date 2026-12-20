@@ -204,6 +204,7 @@ def run_three_stage_scheduler(
     use_redetection:  bool = True,    # C2:  enable/disable inter-stage re-detection
     disabled_experts: set[str] | list[str] | None = None,  # ablation helper
     gate_mode:        str  = "reference",   # "reference" | "nriqa" (fixes degraded-ref bias)
+    profile:          str | None = None,    # None (legacy) | "edge" | "full" (multi-task per stage!)
 ) -> dict:
     """
     Run the MAIR+ v2 three-stage restoration pipeline.
@@ -280,12 +281,146 @@ def run_three_stage_scheduler(
     if image_size:
         _log(f"[Scheduler] ImgSize  : {image_size['width']}×{image_size['height']}  ({image_size['pixels']:,} px)")
 
-    # ── STEP 2: Process stages in order ───────────────────────
+    # ── Shared stage state (used by both profiled & legacy TSF paths) ──
     current_path     = input_path
     stage_results    = {}
     invocation_count = 0
     experts_used     = []
     rollback_count   = 0
+
+    # ── Profiled Multi-Task Reverse-Causal Execution ("full" | "edge") ──────
+    # Handles compound same-stage degradations cleanly (e.g., rain+haze, rain+dark,
+    # denoise+blur+SR) in physically sound sub-order:
+    #   Compression: jpeg
+    #   Imaging:     denoise -> blur -> sr
+    #   Scene:       rain -> haze -> lowlight
+    # Each sub-step is gated deterministically by C4 (nriqa or reference).
+    if profile in ("full", "edge"):
+        from core.tool_registry import STAGE_TASK_ORDER, PROFILE_PREFERRED_EXPERTS
+        pref_map = PROFILE_PREFERRED_EXPERTS[profile]
+        _log(f"   Profile: MAIR++-{profile.upper()} (multi-task stage execution)")
+
+        def _eval_nr_or_ref(ref_p, cand_p):
+            if clinical_eval:
+                return evaluate_clinical_composite(ref_p, cand_p)
+            if gate_mode == "nriqa":
+                from evaluation.no_ref_metrics import compute_fast_nr_quality
+                return compute_fast_nr_quality(cand_p)
+            return evaluate_quality(ref_p, cand_p)
+
+        for stage in STAGE_ORDER:
+            stage_label = stage.upper()
+            stage_thr = thresholds.get(stage, STAGE_THRESHOLD_DEFAULT)
+            active_tasks = [t for t in STAGE_TASK_ORDER[stage] if scores.get(t, 0.0) >= stage_thr]
+            if not active_tasks:
+                stage_results[stage] = {"skipped": True}
+                continue
+
+            stage_experts_run = []
+            stage_rb = False
+            last_best = None
+            last_score = None
+
+            for task in active_tasks:
+                if budget_seconds is not None and (time.time() - t_start) > budget_seconds * 0.85:
+                    break
+                key = pref_map.get(task)
+                # For blur in "full" mode, pick best between motion & defocus via NR-IQA!
+                cand_keys = [key] if key else []
+                if profile == "full" and task == "blur":
+                    cand_keys = ["restormer_motion_deblur", "restormer_defocus_deblur"]
+                cand_keys = [k for k in cand_keys if k and k not in disabled_set and k in REGISTRY]
+                if not cand_keys:
+                    continue
+
+                pre_nr = None
+                if gate_mode == "nriqa":
+                    try:
+                        from evaluation.no_ref_metrics import compute_fast_nr_quality
+                        pre_nr = compute_fast_nr_quality(current_path)
+                    except Exception:
+                        pass
+
+                best_out, best_k, best_q = None, None, -1.0
+                guard = SpatialGuard(current_path) if all(REGISTRY[k].get("preserves_size", True) for k in cand_keys) else None
+                for ck in cand_keys:
+                    entry = REGISTRY[ck]
+                    invocation_count += 1
+                    try:
+                        out_p = entry["fn"](current_path)
+                    except Exception as e:
+                        _log(f"[Scheduler:{profile}] {ck} exception: {e}")
+                        out_p = None
+                    if out_p and entry.get("preserves_size", True) and guard:
+                        out_p = guard.check_and_fix(out_p)
+                    if not (out_p and os.path.exists(out_p)):
+                        continue
+                    try:
+                        q = _eval_nr_or_ref(current_path, out_p)
+                    except Exception:
+                        q = None
+                    if q is not None and q > best_q:
+                        best_out, best_k, best_q = out_p, ck, q
+
+                if not best_out:
+                    continue
+
+                if not use_quality_gate:
+                    accepted = True
+                elif gate_mode == "nriqa" and pre_nr is not None:
+                    # Slight tolerance (0.985) prevents noisy NIQE regressions on clean/mild stages
+                    accepted = best_q >= (max(pre_nr, 0.01) * 0.985)
+                else:
+                    accepted = best_q >= effective_gate_min
+
+                if accepted:
+                    current_path = best_out
+                    last_best, last_score = best_out, best_q
+                    stage_experts_run.append(best_k)
+                    experts_used.append(best_k)
+                    if memory_store is not None:
+                        memory_store.record(
+                            degradation_scores=scores, stage=stage,
+                            expert_key=best_k, quality_score=best_q,
+                        )
+                    if use_redetection and task != "sr":
+                        try:
+                            redet = _detector_mod.detect_degradation(current_path, verbose=False)
+                            redet_s = dict(redet["scores"])
+                            iter_ctx.add(stage, scores, redet_s)
+                            scores = redet_s
+                        except Exception:
+                            pass
+                else:
+                    stage_rb = True
+                    rollback_count += 1
+
+            stage_results[stage] = {
+                "skipped": len(stage_experts_run) == 0 and not stage_rb,
+                "best_expert": "|".join(stage_experts_run) if stage_experts_run else None,
+                "best_expert_key": stage_experts_run[-1] if stage_experts_run else None,
+                "best_path": last_best,
+                "best_score": last_score,
+                "rolled_back": stage_rb and len(stage_experts_run) == 0,
+                "attempts": len(active_tasks),
+            }
+
+        total_time = round(time.time() - t_start, 2)
+        final_output = current_path if current_path != input_path else None
+        return {
+            "output_path":          final_output,
+            "stage_results":        stage_results,
+            "total_time_s":         total_time,
+            "invocation_count":     invocation_count,
+            "memory_bias_applied":  memory_bias_applied,
+            "iterative_context":    iter_ctx.summary(),
+            "initial_detection":    initial_detection,
+            "final_scores":         dict(scores),
+            "experts_used":         experts_used,
+            "rollback_count":       rollback_count,
+        }
+
+    # ── STEP 2: Process stages in order ───────────────────────
 
     for stage in STAGE_ORDER:
         stage_label     = stage.upper()
