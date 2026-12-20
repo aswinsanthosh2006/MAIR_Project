@@ -1,90 +1,45 @@
 import os
 import time
-import glob
+import cv2
+
+from experts._swinir_runner import run_swinir_jpeg_car
+
+
+def _resolve_model_path() -> str:
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for dname in ("SwinIR", "SwinIr"):
+        p = os.path.join(root, "models", dname, "model_zoo", "006_CAR_DFWB_s126w7_SwinIR-M_jpeg10.pth")
+        if os.path.exists(p):
+            return p
+    return os.path.join("models", "SwinIR", "model_zoo", "006_CAR_DFWB_s126w7_SwinIR-M_jpeg10.pth")
 
 
 def restore_jpeg(input_path):
     """
-    Remove JPEG compression artifacts using the SwinIR JPEG-CAR model.
-    Model: 006_CAR_DFWB_s126w7_SwinIR-M_jpeg10.pth (already downloaded).
-
-    Returns:
-        Path to restored output image, or None on failure.
+    Remove JPEG compression artifacts using in-process CUDA-cached SwinIR JPEG-CAR.
+    Preserves RGB color by restoring the Y channel in YCrCb space.
     """
-    print("\n===================================")
-    print("       JPEG EXPERT ACTIVATED")
-    print("===================================\n")
-
     start_time = time.time()
-    print(f"[JPEG Expert] Input Path : {input_path}")
-
-    model_path = (
-        "models/SwinIr/model_zoo/"
-        "006_CAR_DFWB_s126w7_SwinIR-M_jpeg10.pth"
-    )
-    import shutil
-    import tempfile
-    import uuid
-
-    # Create a temporary unique folder for just this one image
-    # so SwinIR doesn't process the entire dataset directory!
-    tmp_folder = os.path.join("outputs", "swinir_tmp_jpeg", str(uuid.uuid4()))
-    os.makedirs(tmp_folder, exist_ok=True)
-    
-    # Copy the single input image there
-    tmp_input_path = os.path.join(tmp_folder, os.path.basename(input_path))
-    shutil.copy(input_path, tmp_input_path)
-
-    command = (
-        f"python models/SwinIr/main_test_swinir.py "
-        f"--task jpeg_car --jpeg 10 "
-        f"--model_path \"{model_path}\" "
-        f"--folder_lq \"{tmp_folder}\""
-    )
-
-    print(f"[JPEG Expert] Model     : SwinIR JPEG-CAR q10")
-    print("[JPEG Expert] Running SwinIR JPEG artifact removal...\n")
-
-    result = os.system(command)
-
-    # ── Failure check ──
-    if result != 0:
-        print("\n[JPEG Expert] SwinIR failed (non-zero exit code).")
-        print("[JPEG Expert] Hint: Run 'python install_phase1_deps.py' to fix NumPy.")
-        print("\n===================================")
-        print("       JPEG EXPERT FINISHED")
-        print("===================================\n")
+    model_path = _resolve_model_path()
+    if not os.path.exists(model_path):
+        print(f"[JPEG Expert] Weights not found: {model_path}")
         return None
 
-    # ── Find output file ──
-    output_dir = "results/swinir_jpeg_car_q10"
-    input_filename = os.path.splitext(os.path.basename(input_path))[0]
-    search_pattern = os.path.join(output_dir, f"{input_filename}*")
-    candidates = glob.glob(search_pattern)
-
-    if not candidates:
-        print("[JPEG Expert] ERROR: No output file found.")
+    img = cv2.imread(input_path)
+    if img is None:
+        print(f"[JPEG Expert] Failed to read: {input_path}")
         return None
 
-    output_path = candidates[0]
-
-    # ── Stale file check ──
-    if os.path.getmtime(output_path) < start_time:
-        print("[JPEG Expert] Output file is stale (from a previous run).")
-        return None
-
-    elapsed = round(time.time() - start_time, 2)
-    print(f"[JPEG Expert] Restored Output : {output_path}")
-    print(f"[JPEG Expert] Processing Time : {elapsed}s")
-
-    # Cleanup temp folder
     try:
-        shutil.rmtree(tmp_folder)
-    except Exception:
-        pass
+        out_img = run_swinir_jpeg_car(img, model_path)
+    except Exception as e:
+        print(f"[JPEG Expert] SwinIR inference failed: {e}")
+        return None
 
-    print("\n===================================")
-    print("       JPEG EXPERT FINISHED")
-    print("===================================\n")
-
+    output_dir = os.path.join("outputs", "jpeg")
+    os.makedirs(output_dir, exist_ok=True)
+    stem = os.path.splitext(os.path.basename(input_path))[0]
+    output_path = os.path.join(output_dir, f"{stem}_swinir_jpeg.png")
+    cv2.imwrite(output_path, out_img)
+    print(f"[JPEG Expert] {os.path.basename(input_path)} -> {output_path} ({time.time() - start_time:.2f}s)")
     return output_path
