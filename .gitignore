@@ -47,6 +47,8 @@ datasets/natural_clean/
 datasets/real_world_tests/
 datasets/synthetic_smoke/
 datasets/synthetic_smoke_sweep/
+datasets/MiO100/
+datasets/clean_benchmarks/
 
 # ─── Notebooks / scratch ─────────────────────────────────────
 notebooks/.ipynb_checkpoints/

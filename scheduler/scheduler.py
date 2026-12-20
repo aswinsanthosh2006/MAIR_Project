@@ -203,6 +203,7 @@ def run_three_stage_scheduler(
     quality_gate_min: float | None = None,  # C4: override floor (default QUALITY_GATE_MIN)
     use_redetection:  bool = True,    # C2:  enable/disable inter-stage re-detection
     disabled_experts: set[str] | list[str] | None = None,  # ablation helper
+    gate_mode:        str  = "reference",   # "reference" | "nriqa" (fixes degraded-ref bias)
 ) -> dict:
     """
     Run the MAIR+ v2 three-stage restoration pipeline.
@@ -336,6 +337,15 @@ def run_three_stage_scheduler(
             max_attempts=max_attempts,
         )
 
+        # Pre-stage NR-IQA baseline (only when gate_mode == "nriqa")
+        pre_stage_nr = None
+        if gate_mode == "nriqa":
+            try:
+                from evaluation.no_ref_metrics import compute_fast_nr_quality
+                pre_stage_nr = compute_fast_nr_quality(current_path)
+            except Exception as e:
+                _log(f"[Scheduler]    NR-IQA pre-stage eval failed: {e}")
+
         # ── C12: Voting mode — run top-2, keep best ───────────
         if voting:
             _log(f"[Scheduler]    [VOTING] Running top-{min(2, len(ranked))} experts")
@@ -386,6 +396,10 @@ def run_three_stage_scheduler(
                         if clinical_eval:
                             quality = evaluate_clinical_composite(current_path, output_path)
                             _log(f"[Quality Evaluator] Clinical Composite : {quality:.4f}")
+                        elif gate_mode == "nriqa":
+                            from evaluation.no_ref_metrics import compute_fast_nr_quality
+                            quality = compute_fast_nr_quality(output_path)
+                            _log(f"[Quality Evaluator] NR-IQA (NIQE norm) : {quality:.4f}")
                         else:
                             quality = evaluate_quality(current_path, output_path)
                         _log(f"[Scheduler]    Quality : {quality:.4f}  ({_label(quality)})")
@@ -412,7 +426,7 @@ def run_three_stage_scheduler(
         stage_best  = ctx.best_output_path
         stage_score = ctx.best_quality_score
         rolled_back = False
-        pre_stage_quality = None
+        pre_stage_quality = pre_stage_nr
         pre_stage_path = current_path
 
         if stage_best:
@@ -423,6 +437,10 @@ def run_three_stage_scheduler(
                     f"score={stage_score:.4f}" if stage_score is not None else
                     "Quality gate: BYPASSED (use_quality_gate=False)"
                 )
+            elif gate_mode == "nriqa" and pre_stage_nr is not None and stage_score is not None:
+                gate = QualityGate(relative_threshold=0.97)
+                accepted = gate.should_accept(pre_stage_nr, stage_score)
+                decision = gate.format_decision(pre_stage_nr, stage_score, accepted)
             else:
                 accepted = (stage_score is not None and stage_score >= effective_gate_min)
                 decision = (

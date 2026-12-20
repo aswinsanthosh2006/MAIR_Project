@@ -1,0 +1,41 @@
+{
+  "tag": "mairpp_edge_nriqa_pilot",
+  "args": {
+    "mio_dir": "F:\\Mair\\datasets\\MiO100",
+    "deg_subdir": "test",
+    "results_dir": "results",
+    "tag": "mairpp_edge_nriqa_pilot",
+    "groups": [
+      "A",
+      "B",
+      "C"
+    ],
+    "max_per_combo": 2,
+    "gate_mode": "nriqa",
+    "no_memory": false,
+    "no_redetection": false,
+    "no_quality_gate": false,
+    "nr_metrics": [
+      "niqe"
+    ],
+    "fr_metrics": [
+      "lpips"
+    ]
+  },
+  "overall": {
+    "base_psnr": 19.513215954897802,
+    "rest_psnr": 20.17467072549346,
+    "psnr_gain": 0.6614547705956612,
+    "base_ssim": 0.5769657157130632,
+    "rest_ssim": 0.6414319759901776,
+    "ssim_gain": 0.06446626027711429,
+    "runtime_s": 6.7407867312431335,
+    "rollback_count": 0.25,
+    "invocations": 1.8125,
+    "base_lpips": 0.5212028222158551,
+    "rest_lpips": 0.4303094819188118,
+    "base_niqe": 8.432990893569585,
+    "rest_niqe": 7.152074415457738,
+    "n_images": 32
+  }
+}
