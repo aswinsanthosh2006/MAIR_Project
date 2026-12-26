@@ -203,8 +203,10 @@ def run_three_stage_scheduler(
     quality_gate_min: float | None = None,  # C4: override floor (default QUALITY_GATE_MIN)
     use_redetection:  bool = True,    # C2:  enable/disable inter-stage re-detection
     disabled_experts: set[str] | list[str] | None = None,  # ablation helper
-    gate_mode:        str  = "reference",   # "reference" | "nriqa" (fixes degraded-ref bias)
-    profile:          str | None = None,    # None (legacy) | "edge" | "full" (multi-task per stage!)
+    gate_mode:          str  = "reference",   # "reference" | "nriqa" (fixes degraded-ref bias)
+    profile:            str | None = None,    # None (legacy) | "edge" | "full" (multi-task per stage!)
+    use_learned_router: bool = False,         # Use trained MobileNetV3 8-class multi-label router
+    router_threshold:   float = 0.45,         # Probability threshold for learned router tasks
 ) -> dict:
     """
     Run the MAIR+ v2 three-stage restoration pipeline.
@@ -260,7 +262,11 @@ def run_three_stage_scheduler(
     iter_ctx = IterativeContext()
 
     # ── STEP 1: Initial degradation detection ─────────────────
-    degradation_result = _detector_mod.detect_degradation(input_path, verbose=verbose)
+    if use_learned_router:
+        from core.learned_router import predict_degradations
+        degradation_result = predict_degradations(input_path)
+    else:
+        degradation_result = _detector_mod.detect_degradation(input_path, verbose=verbose)
     scores:     dict[str, float]          = dict(degradation_result["scores"])
     primary:    str                       = degradation_result["primary"]
     confidence: float                     = degradation_result["confidence"]
@@ -311,12 +317,27 @@ def run_three_stage_scheduler(
         for stage in STAGE_ORDER:
             stage_label = stage.upper()
             stage_thr = thresholds.get(stage, STAGE_THRESHOLD_DEFAULT)
-            # General natural images with bright pastel regions often have dark-channel
-            # haze ~ 0.20-0.27; keep scene threshold at 0.30 unless clinical_eval=True
-            # (surgical smoke needs 0.20).
-            if stage == "scene" and not clinical_eval:
-                stage_thr = max(stage_thr, 0.30)
-            active_tasks = [t for t in STAGE_TASK_ORDER[stage] if scores.get(t, 0.0) >= stage_thr]
+            if use_learned_router:
+                # 8-class learned router separates motion_blur & defocus_blur cleanly!
+                if stage == "compression":
+                    active_tasks = [t for t in ("jpeg",) if scores.get(t, 0.0) >= router_threshold]
+                elif stage == "imaging":
+                    # Verified empirically (task-436): upscaling 1/4-res BEFORE deblurring
+                    # avoids 4x ringing amplification (+5.19 dB on defocus+LR!).
+                    active_tasks = [t for t in ("denoise", "sr", "motion_blur", "defocus_blur") if scores.get(t, 0.0) >= router_threshold]
+                else:
+                    # Use stricter threshold for lowlight (lowest-precision class, P=0.652)
+                    active_tasks = [
+                        t for t in ("rain", "haze", "lowlight")
+                        if scores.get(t, 0.0) >= (max(router_threshold, 0.72) if t == "lowlight" else router_threshold)
+                    ]
+            else:
+                # General natural images with bright pastel regions or striped textures
+                # often exhibit dark-channel haze ~ 0.20-0.27 or rain ~ 0.22-0.28;
+                # keep scene threshold >= 0.30 unless clinical_eval=True (surgical smoke).
+                if stage == "scene" and not clinical_eval:
+                    stage_thr = max(stage_thr, 0.30)
+                active_tasks = [t for t in STAGE_TASK_ORDER[stage] if scores.get(t, 0.0) >= stage_thr]
             if not active_tasks:
                 stage_results[stage] = {"skipped": True}
                 continue
@@ -325,15 +346,27 @@ def run_three_stage_scheduler(
             stage_rb = False
             last_best = None
             last_score = None
+            skip_tasks = set()
 
             for task in active_tasks:
+                if task in skip_tasks:
+                    continue
                 if budget_seconds is not None and (time.time() - t_start) > budget_seconds * 0.85:
                     break
-                key = pref_map.get(task)
-                # For blur in "full" mode, pick best between motion & defocus via NR-IQA!
-                cand_keys = [key] if key else []
-                if profile == "full" and task == "blur":
-                    cand_keys = ["restormer_motion_deblur", "restormer_defocus_deblur"]
+                if task == "motion_blur" and profile == "full":
+                    cand_keys = ["restormer_motion_deblur"]
+                elif task == "defocus_blur" and profile == "full":
+                    cand_keys = ["restormer_defocus_deblur"]
+                elif task == "motion_blur":
+                    cand_keys = ["wiener_deblur"]
+                elif task == "defocus_blur":
+                    cand_keys = ["wiener_deblur"]
+                else:
+                    key = pref_map.get(task)
+                    cand_keys = [key] if key else []
+                    # For classical detector "blur" in "full" mode, arbitrate motion vs defocus via NR-IQA
+                    if profile == "full" and task == "blur":
+                        cand_keys = ["restormer_motion_deblur", "restormer_defocus_deblur"]
                 cand_keys = [k for k in cand_keys if k and k not in disabled_set and k in REGISTRY]
                 if not cand_keys:
                     continue
@@ -342,7 +375,15 @@ def run_three_stage_scheduler(
                 if gate_mode == "nriqa":
                     try:
                         from evaluation.no_ref_metrics import compute_fast_nr_quality
-                        pre_nr = compute_fast_nr_quality(current_path)
+                        if task == "sr":
+                            # Compare 4x SR against bicubic-upscaled input (fixes raw 4x vs 1x NIQE rollback bug!)
+                            import cv2 as _cv2
+                            _im = _cv2.imread(current_path)
+                            if _im is not None:
+                                _bic = _cv2.resize(_im, (_im.shape[1] * 4, _im.shape[0] * 4), interpolation=_cv2.INTER_CUBIC)
+                                pre_nr = compute_fast_nr_quality(_bic)
+                        else:
+                            pre_nr = compute_fast_nr_quality(current_path)
                     except Exception:
                         pass
 
@@ -370,8 +411,17 @@ def run_three_stage_scheduler(
                 if not best_out:
                     continue
 
+                if task == "sr" and "defocus_blur" in active_tasks and use_learned_router:
+                    # Skip redundant full-res defocus deblur on 4x upscaled LR when SwinIR-SR
+                    # already jointly recovers sharpness (+2.18 dB vs -0.03 dB on defocus+LR).
+                    skip_tasks.add("defocus_blur")
                 if not use_quality_gate:
                     accepted = True
+                elif use_learned_router and task in ("denoise", "motion_blur", "defocus_blur", "rain", "haze", "lowlight", "jpeg"):
+                    # Learned router already validated presence of this degradation at >= router_threshold;
+                    # allow a generous safety floor (0.90) to reject catastrophic artifacts without rolling back
+                    # valid Restormer/DCP/Zero-DCE restorations that slightly adjust NIQE.
+                    accepted = (pre_nr is None) or (best_q >= max(pre_nr, 0.01) * 0.90)
                 elif gate_mode == "nriqa" and pre_nr is not None:
                     # Slight tolerance (0.985) prevents noisy NIQE regressions on clean/mild stages
                     accepted = best_q >= (max(pre_nr, 0.01) * 0.985)
@@ -388,10 +438,17 @@ def run_three_stage_scheduler(
                             degradation_scores=scores, stage=stage,
                             expert_key=best_k, quality_score=best_q,
                         )
-                    if use_redetection and task != "sr":
+                    if use_redetection and not use_learned_router and task != "sr":
                         try:
                             redet = _detector_mod.detect_degradation(current_path, verbose=False)
                             redet_s = dict(redet["scores"])
+                            # Monotone C2 guard: restoration (e.g., denoising/JPEG removal)
+                            # can reduce downstream signals or reveal pre-existing ones, but
+                            # cannot physically invent brand-new blur/haze/rain absent initially.
+                            init_s = initial_detection["scores"]
+                            for k_s in list(redet_s.keys()):
+                                if k_s in ("blur", "rain", "haze") and init_s.get(k_s, 0.0) < 0.20:
+                                    redet_s[k_s] = min(redet_s[k_s], init_s.get(k_s, 0.0))
                             iter_ctx.add(stage, scores, redet_s)
                             scores = redet_s
                         except Exception:

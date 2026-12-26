@@ -59,6 +59,16 @@ def restore_zerodce_nn(input_path: str) -> str | None:
     enh = enh.squeeze(0).float().cpu().nan_to_num_(0.0).clamp_(0, 1).numpy()
     out_bgr = cv2.cvtColor((np.transpose(enh, (1, 2, 0)) * 255.0).round().astype(np.uint8), cv2.COLOR_RGB2BGR)
 
+    # Exposure-adaptive blend: avoid over-brightening moderately dark inputs
+    # (mild darkness needs gentler curve than extreme low-light).
+    mean_in = float(np.mean(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)))
+    if mean_in > 45.0:
+        alpha = float(np.clip((85.0 - mean_in) / 40.0, 0.25, 1.0))
+        out_bgr = np.clip(
+            alpha * out_bgr.astype(np.float32) + (1.0 - alpha) * img_bgr.astype(np.float32),
+            0.0, 255.0,
+        ).round().astype(np.uint8)
+
     out_dir = os.path.join("outputs", "lowlight")
     os.makedirs(out_dir, exist_ok=True)
     stem = os.path.splitext(os.path.basename(input_path))[0]
