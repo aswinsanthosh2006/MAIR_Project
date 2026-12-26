@@ -311,6 +311,11 @@ def run_three_stage_scheduler(
         for stage in STAGE_ORDER:
             stage_label = stage.upper()
             stage_thr = thresholds.get(stage, STAGE_THRESHOLD_DEFAULT)
+            # General natural images with bright pastel regions often have dark-channel
+            # haze ~ 0.20-0.27; keep scene threshold at 0.30 unless clinical_eval=True
+            # (surgical smoke needs 0.20).
+            if stage == "scene" and not clinical_eval:
+                stage_thr = max(stage_thr, 0.30)
             active_tasks = [t for t in STAGE_TASK_ORDER[stage] if scores.get(t, 0.0) >= stage_thr]
             if not active_tasks:
                 stage_results[stage] = {"skipped": True}
