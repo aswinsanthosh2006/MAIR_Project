@@ -7,6 +7,9 @@ from experts._swinir_runner import run_swinir_real_sr_x4
 
 def _resolve_model_path() -> str:
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    psnr_p = os.path.join(root, "models", "phase3_weights", "003_realSR_BSRGAN_DFO_s64w8_SwinIR-M_x4_PSNR.pth")
+    if os.path.exists(psnr_p):
+        return psnr_p
     for dname in ("SwinIR", "SwinIr"):
         p = os.path.join(root, "models", dname, "model_zoo", "003_realSR_BSRGAN_DFO_s64w8_SwinIR-M_x4_GAN.pth")
         if os.path.exists(p):

@@ -116,7 +116,7 @@ def _eval_one(deg_path, gt_path, suite, nr_metrics, fr_metrics, sk):
 def run_mio100_full(suite, results_dir, max_per_combo=20):
     print(f"\n=== [1/3] MiO100 — MAIR++-Full (max_per_combo={max_per_combo}) ===", flush=True)
     mio_dir = Path(ROOT) / "datasets" / "MiO100"
-    per_csv = os.path.join(results_dir, "mio100_phase3_full_per_image.csv")
+    per_csv = os.path.join(results_dir, "mio100_phase3_v2_per_image.csv")
     all_rows, done = [], set()
     if os.path.exists(per_csv):
         all_rows = pd.read_csv(per_csv).to_dict("records")
@@ -165,9 +165,9 @@ def run_mio100_full(suite, results_dir, max_per_combo=20):
     overall = df[num_cols].mean().to_dict()
     overall["n_images"] = int(len(df))
 
-    by_combo.to_csv(os.path.join(results_dir, "mio100_phase3_full_by_combo.csv"), index=False)
-    by_group.to_csv(os.path.join(results_dir, "mio100_phase3_full_by_group.csv"), index=False)
-    with open(os.path.join(results_dir, "mio100_phase3_full_summary.json"), "w") as f:
+    by_combo.to_csv(os.path.join(results_dir, "mio100_phase3_v2_by_combo.csv"), index=False)
+    by_group.to_csv(os.path.join(results_dir, "mio100_phase3_v2_by_group.csv"), index=False)
+    with open(os.path.join(results_dir, "mio100_phase3_v2_summary.json"), "w") as f:
         json.dump({"overall": overall, "n_images": len(df)}, f, indent=2)
     return by_group, by_combo, overall
 

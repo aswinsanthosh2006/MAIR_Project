@@ -1,10 +1,10 @@
 dataset,expert,n,base_psnr,rest_psnr,psnr_gain,base_ssim,rest_ssim,ssim_gain,avg_time_s,base_niqe,rest_niqe,base_brisque,rest_brisque
-RESIDE_indoor,DCP Only,100,13.033,17.452,4.419,0.764,0.7372,-0.0268,0.202,,,,
-RESIDE_indoor,Adaptive FDiff Only,100,13.033,14.926,1.893,0.764,0.7947,0.0307,0.186,,,,
-RESIDE_indoor,Adaptive FDiff + DCP,100,13.033,19.213,6.18,0.764,0.8592,0.0952,0.355,,,,
-RESIDE_outdoor,DCP Only,100,15.935,15.612,-0.323,0.8231,0.7002,-0.123,0.194,,,,
-RESIDE_outdoor,Adaptive FDiff Only,100,15.935,18.494,2.559,0.8231,0.8638,0.0407,0.187,,,,
-RESIDE_outdoor,Adaptive FDiff + DCP,100,15.935,22.141,6.207,0.8231,0.9161,0.093,0.4,,,,
-DeSmoke-LAP,DCP Only,100,,,,,,,0.293,7.061,4.659,43.328,35.672
-DeSmoke-LAP,Adaptive FDiff Only,100,,,,,,,0.182,7.061,5.26,43.328,36.25
-DeSmoke-LAP,Adaptive FDiff + DCP,100,,,,,,,0.39,7.061,5.387,43.328,36.877
+RESIDE_indoor,DCP Only,100,13.033,17.452,4.419,0.764,0.7372,-0.0268,0.192,,,,
+RESIDE_indoor,Adaptive FDiff Only,100,13.033,14.926,1.893,0.764,0.7947,0.0307,0.183,,,,
+RESIDE_indoor,Adaptive FDiff + DCP,100,13.033,19.213,6.18,0.764,0.8592,0.0952,0.367,,,,
+RESIDE_outdoor,DCP Only,100,15.935,15.612,-0.323,0.8231,0.7002,-0.123,0.201,,,,
+RESIDE_outdoor,Adaptive FDiff Only,100,15.935,18.494,2.559,0.8231,0.8638,0.0407,0.195,,,,
+RESIDE_outdoor,Adaptive FDiff + DCP,100,15.935,22.141,6.207,0.8231,0.9161,0.093,0.423,,,,
+DeSmoke-LAP,DCP Only,100,,,,,,,0.304,7.061,4.659,43.328,35.672
+DeSmoke-LAP,Adaptive FDiff Only,100,,,,,,,0.195,7.061,5.26,43.328,36.25
+DeSmoke-LAP,Adaptive FDiff + DCP,100,,,,,,,0.407,7.061,5.387,43.328,36.877
