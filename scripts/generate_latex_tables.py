@@ -165,7 +165,9 @@ def build_phase2_ablation():
 def build_mio100_sota():
     edge = pd.read_csv(os.path.join(RES, "mio100_full_nriqa_by_group.csv")).set_index("group")
     rv2 = pd.read_csv(os.path.join(RES, "mio100_phase3_router_v2_by_group.csv")).set_index("group")
-    max_path = os.path.join(RES, "mio100_mairpp_max_by_group.csv")
+    max_path = os.path.join(RES, "mio100_mairpp_max_v2_by_group.csv")
+    if not os.path.exists(max_path):
+        max_path = os.path.join(RES, "mio100_mairpp_max_by_group.csv")
     mx = pd.read_csv(max_path).set_index("group") if os.path.exists(max_path) else None
     aio_path = os.path.join(RES, "sota_aio_probe_mio100.csv")
     aio = pd.read_csv(aio_path).groupby(["group", "model"])[["psnr", "ssim", "time_s"]].mean() if os.path.exists(aio_path) else None
