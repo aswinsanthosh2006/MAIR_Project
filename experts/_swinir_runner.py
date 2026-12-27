@@ -132,6 +132,27 @@ def run_swinir_jpeg_car(img_bgr: np.ndarray, model_path: str, tile: int = 392) -
     return cv2.cvtColor(ycrcb, cv2.COLOR_YCrCb2BGR)
 
 
+def _load_classical_sr_model(model_path: str):
+    key = ("classical_sr_x4", model_path)
+    with _LOCK:
+        if key in _MODEL_CACHE:
+            return _MODEL_CACHE[key]
+        Net = _import_swinir_net()
+        device = _get_device()
+        model = Net(
+            upscale=4, in_chans=3, img_size=64, window_size=8,
+            img_range=1.0, depths=[6, 6, 6, 6, 6, 6], embed_dim=180,
+            num_heads=[6, 6, 6, 6, 6, 6], mlp_ratio=2,
+            upsampler="pixelshuffle", resi_connection="1conv",
+        )
+        ckpt = torch.load(model_path, map_location=device, weights_only=False)
+        state = ckpt["params"] if isinstance(ckpt, dict) and "params" in ckpt else ckpt
+        model.load_state_dict(state, strict=True)
+        model.eval().to(device)
+        _MODEL_CACHE[key] = (model, device)
+        return model, device
+
+
 def run_swinir_real_sr_x4(img_bgr: np.ndarray, model_path: str, tile: int = 256) -> np.ndarray:
     """Upscale image 4x using cached SwinIR-M Real-SR GAN."""
     model, device = _load_sr_model(model_path)
@@ -141,6 +162,24 @@ def run_swinir_real_sr_x4(img_bgr: np.ndarray, model_path: str, tile: int = 256)
     inp, h_old, w_old = _pad_reflect(inp, window_size)
     with torch.no_grad():
         # Keep Real-SR GAN in fp32 to prevent fp16 NaN overflow in residual blocks
+        try:
+            out = _tiled_forward(inp, model, scale=4, tile=tile, tile_overlap=32)
+        except RuntimeError:
+            torch.cuda.empty_cache()
+            out = _tiled_forward(inp, model, scale=4, tile=160, tile_overlap=32)
+    out = out[..., :h_old * 4, :w_old * 4].squeeze(0).float().cpu().nan_to_num_(0.0).clamp_(0, 1).numpy()
+    out_rgb = (np.transpose(out, (1, 2, 0)) * 255.0).round().astype(np.uint8)
+    return cv2.cvtColor(out_rgb, cv2.COLOR_RGB2BGR)
+
+
+def run_swinir_classical_sr_x4(img_bgr: np.ndarray, model_path: str, tile: int = 256) -> np.ndarray:
+    """Upscale image 4x using cached SwinIR-M Classical DF2K (bicubic-matched, PSNR-optimal)."""
+    model, device = _load_classical_sr_model(model_path)
+    window_size = 8
+    rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+    inp = torch.from_numpy(rgb).permute(2, 0, 1).unsqueeze(0).to(device)
+    inp, h_old, w_old = _pad_reflect(inp, window_size)
+    with torch.no_grad():
         try:
             out = _tiled_forward(inp, model, scale=4, tile=tile, tile_overlap=32)
         except RuntimeError:
