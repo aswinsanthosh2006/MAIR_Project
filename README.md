@@ -1,405 +1,357 @@
 <div align="center">
 
-# 🖼️ MAIR+ v2
-### Multi-Agent Intelligent Image Restoration
+# MAIR++ (`MAIR+ v2`)
+### Zero-LLM Multi-Agent Image Restoration with Learned Physics-Guided Routing
 
-[![Python](https://img.shields.io/badge/Python-3.9%2B-blue?style=for-the-badge&logo=python)](https://python.org)
-[![OpenCV](https://img.shields.io/badge/OpenCV-4.x-green?style=for-the-badge&logo=opencv)](https://opencv.org)
-[![PyTorch](https://img.shields.io/badge/PyTorch-Optional-orange?style=for-the-badge&logo=pytorch)](https://pytorch.org)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python)](https://python.org)
+[![PyTorch](https://img.shields.io/badge/PyTorch-CUDA%206GB-ee4c2c?style=for-the-badge&logo=pytorch)](https://pytorch.org)
+[![OpenCV](https://img.shields.io/badge/OpenCV-4.13-green?style=for-the-badge&logo=opencv)](https://opencv.org)
+[![Branch](https://img.shields.io/badge/Branch-phase--2-teal?style=for-the-badge)](https://github.com/aswinsanthosh2006/MAIR_Project/tree/phase-2)
+[![API Cost](https://img.shields.io/badge/LLM%20API%20Cost-%240-brightgreen?style=for-the-badge)]()
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
-[![Paper](https://img.shields.io/badge/Paper-IJCV%202026-red?style=for-the-badge)](https://ijcv.org)
 
-> **Full replication + v2 extensions of:**
-> Jiang et al., *"Multi-Agent Image Restoration"*, IJCV 2026
-> — with **13 original contributions** (C1–C13)
+> **An offline, zero-API-cost, consumer-GPU extension of:**  
+> Jiang et al., *"Multi-Agent Image Restoration"*, `arXiv:2503.09403v2` (*IJCV 2026*)  
+> Benchmarked directly against **Original MAIR** and **AgenticIR** (*ICLR 2025*) on the official **MiO100** dataset, **RESIDE**, **DeSmoke-LAP**, and standard academic benchmarks.
 
 </div>
 
 ---
 
-## 📌 What is MAIR+?
+## Key Highlights
 
-MAIR+ is an **agentic AI pipeline** that intelligently restores degraded images. Unlike traditional single-model approaches, MAIR+ acts like a team of expert specialists — it **detects** the type of degradation, **plans** the optimal fix, **applies** corrections in the physically correct order, and **verifies** the result. If any correction makes things worse, it automatically **rolls it back**.
-
-```
-Degraded Image  →  Detect  →  Plan  →  Restore  →  Evaluate  →  Report
-                   (7 signals)  (ranked experts)  (3 stages)  (SSIM/PSNR/LPIPS)
-```
-
-### Supported Degradation Types
-
-| Type | Detection Method | Expert Applied |
-|------|-----------------|----------------|
-| 🌫️ Blur | Laplacian variance | Restormer / Wiener Deconvolution |
-| 📷 Noise | Median filter residual std | NAFNet-Lite / NLM |
-| 🗜️ JPEG Artifacts | 8-pixel boundary gradient ratio | SwinIR-JPEG / NLM |
-| 🌑 Low-Light | Mean pixel brightness | Zero-DCE / CLAHE |
-| 🌁 Haze / Fog | Dark Channel Prior mean | DCP Dehazing |
-| 🌧️ Rain Streaks | Morphological top-hat transform | Freq-Domain Rain Removal |
-| 🔍 Low Resolution | Pixel-count heuristic | SwinIR Real-SR ×4 |
+- **Zero LLM / \$0 API Cost / 100% Offline:** Replaces ~35s cloud-LLM planning loops with a **MobileNetV3-Small + 6 physics-hint multi-label router** (`0.9100` Macro-F1, ~10 ms) and a deterministic **7-signal classical detector** (~1 ms) — privacy-safe for medical/surgical imagery (`DeSmoke-LAP`).
+- **Consumer-GPU Ready:** Runs full deep restoration (`MAIR++-Full`) inside **6 GB VRAM** (RTX 3050 Laptop GPU) at **6.32–11.30s/img** (**3.1×–5.6× faster** than Original MAIR's `35.42s`, **7.9× faster** than AgenticIR's `63.04s` on Group B), plus CPU-only **`MAIR++-Edge`** (~2–3s/img).
+- **Official MiO100 Parity & Wins (`n=320`, 16 mixed-degradation combos):**
+  - **Group B (2-deg):** Beats **AgenticIR on all 6 metrics** (`20.86` vs `20.55` dB, `0.7131` vs `0.7009` SSIM, `0.290` vs `0.307` LPIPS, `0.354` vs `0.320` MANIQA, `0.510` vs `0.465` CLIP-IQA, `62.0` vs `57.6` MUSIQ). Beats **Original MAIR on SSIM (`+0.0127`), CLIP-IQA (`+0.002`), and MUSIQ (`+1.0`)**, ties MANIQA (`0.354`), and sits within **−0.06 dB PSNR** (`20.86` vs `20.92`).
+  - **Group C (3-deg):** Beats **AgenticIR** on PSNR (`18.94` vs `18.82`) and MUSIQ (`49.9` vs `48.7`); within **−0.48 dB** of Original MAIR (`19.42`).
+- **Adaptive FDiff + DCP Fusion (Haze & Smoke):** Delivers **`+6.18 dB / +0.0952 SSIM`** on `RESIDE_indoor` (`n=100`) and **`+6.21 dB / +0.0930 SSIM`** on `RESIDE_outdoor` (`n=100`) in ~0.4s/img.
+- **State-of-the-Art Clean Denoising (`MAIR++-Full`):** **`+7.42 dB`** (`BSD68_s25`), **`+7.96 dB`** (`BSD68_s30`), **`+7.74 dB`** (`Set14_s25`), and **`+8.93 dB`** (`Kodak24_s25`).
+- **Statistically Validated Quality Gating:** Switching from degraded-reference gating to **NR-IQA gating (`nriqa`)** improves MiO100 ablation gain from `−0.12 dB` to **`+0.56 dB`** (**Wilcoxon `p = 0.0011` PSNR, `p = 0.0025` SSIM**); removing Quality Gate rollback (C4) drops gain to `+0.26 dB` (**`p = 0.0099`**).
 
 ---
 
-## 🏗️ Architecture
+## Verified Progress: Initial Baseline (`main` @ `2cca0f5`) vs Current (`phase-2` @ `8b84af8`)
+
+| Benchmark / Metric | Previous Baseline (`2cca0f5`) | Current `phase-2` (`8b84af8`) | Improvement |
+| :--- | :---: | :---: | :---: |
+| **`BSD68` Denoising (`σ=25`)** | `+3.05 dB / +0.1871 SSIM` *(mixed n=172)* | **`+7.42 dB / +0.3403 SSIM / LPIPS 0.090`** *(clean n=68)* | **+4.37 dB** |
+| **`Set14` Denoising (`σ=25`)** | `+3.93 dB / +0.2314 SSIM` *(mixed n=32)* | **`+7.74 dB / +0.3239 SSIM / LPIPS 0.096`** *(clean n=14)* | **+3.81 dB** |
+| **`Kodak24` Denoising (`σ=25`)** | `−0.85 dB / +0.0656 SSIM` *(mixed n=100)* | **`+8.93 dB / +0.4100 SSIM / LPIPS 0.102`** *(clean n=24)* | **+9.78 dB** |
+| **`RESIDE_Indoor` Dehazing** | `+4.68 dB` *(DCP only)* | **`+6.18 dB / +0.0952 SSIM`** *(Adaptive FDiff+DCP)* | **+1.50 dB** |
+| **`RESIDE_Outdoor` Dehazing** | `−0.71 dB` *(DCP only)* | **`+6.21 dB / +0.0930 SSIM`** *(Adaptive FDiff+DCP)* | **+6.92 dB** |
+| **Noise Detector Recall** | `0.0%` *(rain-vs-noise bug)* | **`95.0%`** *(anisotropic 4-orient fix)* | **+95.0 pp** |
+| **Official `MiO100` Benchmark** | Not evaluated | **`+1.84 dB` avg (`20.22 dB`), Group B beats AgenticIR all 6 metrics** | New parity |
+| **Component Ablation Validity** | Broken (identical rows: `3.6209`) | **Significant (`nriqa` `p=0.0011`, C4 `p=0.0099`)** | Verified |
+| **Deep Degradation Router** | None | **MobileNetV3-Small + 6 physics hints (`0.9100` Macro-F1)** | New C16 |
+| **SwinIR Inference** | Broken subprocess (~78s/img) | **In-process CUDA-cached tiled runner** | Fixed + fast |
+
+---
+
+## Architecture
+
+Real-world degradations occur in forward order (**Scene → Imaging → Compression**). MAIR++ restores them in **reverse-causal order**:
 
 ```
-Input Image
+Degraded Input Image
     │
-    ▼  detect_degradation()  — 7 independent signal estimators
-    ┌──────────────────────────────────────────────────────┐
-    │  blur │ noise │ jpeg │ lowlight │ haze │ sr │ rain  │
-    └───────────────────────────┬──────────────────────────┘
-                                │
-                    ▼  Three-Stage Scheduler (TSF)
-    ┌────────────────────────────────────────────────────┐
-    │  STAGE 1 — COMPRESSION   (reverse: jpeg artifacts) │
-    │  STAGE 2 — IMAGING       (reverse: blur/SR/noise)  │
-    │  STAGE 3 — SCENE         (reverse: light/haze/rain)│
-    │                                                    │
-    │  Each stage runs:                                  │
-    │   ┌─ C8  Load calibrated thresholds               │
-    │   ├─ C9  Memory bias from CaseStore               │
-    │   ├─ C10 Confidence-tiered expert filtering        │
-    │   ├─ C11 Resolution-aware expert ranking           │
-    │   ├─ C12 Optional voting ensemble (top-2)          │
-    │   ├─ C5  SpatialGuard dimension check              │
-    │   ├─ C4  QualityGate rollback (threshold 0.50)     │
-    │   ├─ C2  Re-detect → update scores for next stage  │
-    │   └─ C9  Record successful case to memory          │
-    └────────────────────────────────────────────────────┘
-                                │
-                    ▼  C7: Per-Stage Report Card
-             Console + HTML report with before/after metrics
+    ├──► [Edge Profile]  core/degradation_detector.py  (7 physics signals, ~1 ms, CPU)
+    └──► [Full Profile]  core/learned_router.py        (MobileNetV3-Small + 6 physics hints, 8 classes, ~10 ms)
+                              │
+                              ▼
+         Three-Stage Reverse-Causal Scheduler  (scheduler/scheduler.py)
+         ┌────────────────────────────────────────────────────────────────┐
+         │  STAGE 1 — COMPRESSION : fbcnn_jpeg / swinir_jpeg / fast_jpeg  │
+         │  STAGE 2 — IMAGING     : denoise → sr → motion / defocus       │
+         │  STAGE 3 — SCENE       : rain → haze (FDiff+DCP) → lowlight    │
+         │                                                                │
+         │  Safeguards: C4 NR-IQA Quality Gate + Rollback                 │
+         │              C5 Spatial Integrity Guard                        │
+         │              C2 Monotone Re-Detection (heuristic mode)         │
+         │              C8–C12 Thresholds, Memory, Tiering, Budget, Vote  │
+         └────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+         Restored Image + Full FR/NR Evaluation + HTML Report Card (C7)
+         Metrics: PSNR, SSIM, LPIPS, DISTS, NIQE, BRISQUE, MANIQA, MUSIQ, CLIP-IQA
 ```
 
-### Why Reverse-Causal Order?
+---
 
-Real-world degradation happens: **Scene → Imaging → Compression**
+## Contributions (`C1–C17`)
 
-Restoration must reverse it: **Compression → Imaging → Scene**
+### Core Framework & Classical Extensions (`C1–C13`)
+| ID | Contribution | Module | Purpose |
+| :--- | :--- | :--- | :--- |
+| **C1** | DCP Dehazing Expert | `experts/dehaze_expert.py`, `core/dark_channel_prior.py` | Physics-based atmospheric haze removal (CPU, zero weights) |
+| **C2** | Iterative Re-Detection | `core/iterative_context.py` | Re-runs detector post-stage with monotone guard |
+| **C3** | DCP Haze Signal | `core/dark_channel_prior.py`, `core/degradation_detector.py` | Physics-based haze confidence score |
+| **C4** | Quality Gate + Rollback | `core/quality_gate.py` | Rejects harmful stage outputs and restores prior state |
+| **C5** | Spatial Integrity Guard | `core/spatial_integrity.py` | Validates output geometry and fixes mismatches |
+| **C6** | LPIPS Perceptual Metric | `evaluation/quality_evaluator.py` | Perceptual similarity alongside PSNR/SSIM |
+| **C7** | Per-Stage Report Card | `utils/report_generator.py` | Console + HTML explainability report with thumbnails |
+| **C8** | Calibrated Thresholds | `config/thresholds.json`, `evaluation/calibrate_thresholds.py` | Config-driven stage activation boundaries |
+| **C9** | Memory-Augmented Planning | `memory/case_store.py`, `memory/memory_planner.py` | Case-based reasoning bias from successful runs |
+| **C10** | Confidence-Tiered Policy | `scheduler/confidence_policy.py` | High confidence → top-1; low → broader candidates |
+| **C11** | Resolution-Aware Ranking | `core/tool_registry.py`, `scheduler/expert_selector.py` | Time-budget-aware expert prioritization |
+| **C12** | Expert Voting Ensemble | `scheduler/voting_scheduler.py` | Evaluates top-2 candidates, keeps best |
+| **C13** | Wiener Deconvolution Deblur | `experts/wiener_deblur_expert.py` | Frequency-domain blind deblur CPU fallback |
 
-Removing JPEG artifacts first reveals the true blur signal for Stage 2. Fixing blur then reveals the true haze/rain signal for Stage 3. Doing it in any other order destroys the information each subsequent expert depends on.
+### Phase 2–3 Additions (`C14–C17`)
+| ID | Contribution | Module | Key Result |
+| :--- | :--- | :--- | :--- |
+| **C14** | **Adaptive FDiff + DCP Fusion** | `experts/adaptive_fdiff_expert.py` | `+6.18 / +6.21 dB` on RESIDE Indoor/Outdoor (~0.4s/img) |
+| **C15** | **NR-IQA Quality Gating** | `evaluation/no_ref_metrics.py`, `scheduler/scheduler.py` | Eliminates degraded-ref bias (`p=0.0011` vs ref, `p=0.0099` C4) |
+| **C16** | **Zero-LLM Multi-Label Router** | `core/learned_router.py`, `scripts/train_learned_router.py` | `MobileNetV3-Small` + 6 physics hints (`0.9100` Macro-F1) |
+| **C17** | **Dual-Profile Deployment** | `core/tool_registry.py`, `scheduler/scheduler.py` | Unified `MAIR++-Edge` (CPU) and `MAIR++-Full` (6 GB GPU) |
 
 ---
 
-## ✨ 13 Original Contributions (C1–C13)
+## Verified Benchmark Results
 
-| ID | Contribution | What It Does | Impact |
-|----|-------------|--------------|--------|
-| **C1** | Dehazing Expert (DCP) | Physics-based haze removal — no GPU, no weights | Adds missing degradation category |
-| **C2** | Iterative Re-Detection | Re-runs detector after each stage; adapts to changed image | Prevents stale planning |
-| **C3** | Dark Channel Prior Haze Signal | DCP dark channel mean as haze confidence score | Enables haze routing without ML |
-| **C4** | Quality Gate + Rollback | Rejects stage output if SSIM < 0.50; restores previous state | Active safety net |
-| **C5** | Spatial Integrity Guard | Validates output dimensions; auto-rescales mismatches | Prevents SR dimension artifacts |
-| **C6** | LPIPS Perceptual Quality | Adds deep-feature similarity metric alongside SSIM/PSNR | Captures human-perceived quality |
-| **C7** | Per-Stage Report Card | Console + HTML report with per-stage metrics & thumbnails | Full pipeline explainability |
-| **C8** | Calibrated Stage Thresholds | Data-driven activation thresholds from `config/thresholds.json` | Replaces fixed heuristics |
-| **C9** | Memory-Augmented Planning | CaseStore records successes; cosine similarity retrieval | Learns from experience |
-| **C10** | Confidence-Tiered Scheduling | High conf → top-1 expert; low conf → broader candidates | Avoids wasting compute |
-| **C11** | Resolution-Aware Expert Ranking | Penalizes slow deep models for small images | Time-budget-aware selection |
-| **C12** | Expert Voting Ensemble | Runs top-2 experts; keeps better SSIM output | Ensemble robustness |
-| **C13** | Wiener Deconvolution Deblur | Frequency-domain blind deblur — no GPU, no weights | High-quality CPU fallback |
+### 1. Official MiO100 (`n=320`, 20/combo across 16 combos) vs Published Baselines
+
+| Group | Method | PSNR ↑ | SSIM ↑ | LPIPS ↓ | MANIQA ↑ | CLIP-IQA ↑ | MUSIQ ↑ | Time/img |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **A** | AgenticIR *(ICLR 2025)* | 21.04 | 0.6818 | 0.315 | 0.307 | 0.447 | 56.9 | 63.04s |
+| **A** | Original MAIR *(arXiv:2503.09403v2)* | 21.02 | 0.6715 | 0.296 | 0.333 | 0.475 | 59.2 | 35.42s |
+| **A** | MAIR++ Phase 2 *(Edge)* | 18.63 | 0.5514 | 0.465 | 0.260 | 0.407 | 45.1 | 2.65s |
+| **A** | MAIR++ Phase 3 v1 *(Heuristic, `scene=0.20`)* | 19.35 | 0.6260 | 0.317 | **0.336** | **0.529** | **61.3** | 10.12s |
+| **A** | **MAIR++ Router v2 *(Full, ours)*** | **20.53** *(−0.49)* | **0.6598** *(−0.0117)* | 0.337 | 0.314 | 0.462 | 56.9 | **6.32s** |
+| **B** | AgenticIR *(ICLR 2025)* | 20.55 | 0.7009 | 0.307 | 0.320 | 0.465 | 57.6 | 63.04s |
+| **B** | Original MAIR *(arXiv:2503.09403v2)* | 20.92 | 0.7004 | 0.279 | 0.354 | 0.508 | 61.0 | 35.42s |
+| **B** | MAIR++ Phase 2 *(Edge)* | 19.27 | 0.5617 | 0.472 | 0.253 | 0.386 | 47.8 | 3.86s |
+| **B** | MAIR++ Phase 3 v1 *(Heuristic, `scene=0.20`)* | 19.62 | 0.6796 | **0.270** | **0.360** | **0.547** | **63.3** | 12.22s |
+| **B** | **MAIR++ Router v2 *(Full, ours)*** | **20.86** *(−0.06)* | **0.7131** *(+0.0127)* | 0.290 | **0.354** | **0.510** | **62.0** | **7.99s** |
+| **C** | AgenticIR *(ICLR 2025)* | 18.82 | 0.5474 | 0.449 | 0.270 | 0.395 | 48.7 | 63.04s |
+| **C** | Original MAIR *(arXiv:2503.09403v2)* | 19.42 | 0.5544 | 0.414 | 0.280 | 0.424 | 51.4 | 35.42s |
+| **C** | MAIR++ Phase 2 *(Edge)* | 17.19 | 0.4392 | 0.627 | 0.182 | 0.348 | 31.7 | 1.97s |
+| **C** | MAIR++ Phase 3 v1 *(Heuristic, `scene=0.20`)* | 17.63 | 0.4996 | 0.459 | 0.256 | **0.434** | 50.4 | 14.39s |
+| **C** | **MAIR++ Router v2 *(Full, ours)*** | **18.94** *(−0.48)* | **0.5455** *(−0.0089)* | 0.470 | 0.260 | 0.372 | **49.9** | **11.30s** |
+
+*Overall weighted average across all 320 MiO100 images:* Phase 2 Edge `18.43 dB` → Phase 3 v1 `18.99 dB` → Phase 3 v2 `19.13 dB` → Router v1 `19.34 dB` → **Router v2 `20.22 dB (+1.84 dB), SSIM 0.6445, LPIPS 0.359, NIQE 5.90, 7.98s/img`**.
+
+### 2. Adaptive FDiff + DCP Fusion Ablation (`results/phase3_fdiff_ablation.csv`)
+
+| Dataset | Method | `n` | PSNR (Base → Rest) | Gain | SSIM Gain | NIQE (D→R) | BRISQUE (D→R) | Time (s) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `RESIDE_indoor` | DCP Only | 100 | 13.03 → 17.45 | +4.42 | −0.0268 | — | — | 0.192 |
+| `RESIDE_indoor` | Adaptive FDiff Only | 100 | 13.03 → 14.93 | +1.89 | +0.0307 | — | — | 0.183 |
+| **`RESIDE_indoor`** | **Adaptive FDiff + DCP** | **100** | **13.03 → 19.21** | **+6.18** | **+0.0952** | — | — | **0.367** |
+| `RESIDE_outdoor` | DCP Only | 100 | 15.94 → 15.61 | −0.32 | −0.1230 | — | — | 0.201 |
+| `RESIDE_outdoor` | Adaptive FDiff Only | 100 | 15.94 → 18.49 | +2.56 | +0.0407 | — | — | 0.195 |
+| **`RESIDE_outdoor`** | **Adaptive FDiff + DCP** | **100** | **15.94 → 22.14** | **+6.21** | **+0.0930** | — | — | **0.423** |
+| `DeSmoke-LAP` *(real)* | DCP Only | 100 | — *(unpaired)* | — | — | **7.06 → 4.66** | **43.33 → 35.67** | 0.304 |
+| `DeSmoke-LAP` *(real)* | Adaptive FDiff + DCP | 100 | — *(unpaired)* | — | — | 7.06 → 5.39 | 43.33 → 36.88 | 0.407 |
+
+### 3. Clean Academic Benchmarks (`results/phase3_clean_full_summary.csv`)
+
+| Subset | `n` | Base → Rest PSNR | Gain (dB) | SSIM (Rest) | SSIM Gain | LPIPS (D→R) | NIQE (D→R) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `BSD68_s25` | 68 | 23.95 → **31.36** | **+7.42** | **0.8966** | +0.3403 | 0.484 → **0.090** | 9.80 → 4.07 |
+| `BSD68_s30` | 68 | 22.43 → **30.38** | **+7.96** | **0.8761** | +0.3822 | 0.585 → **0.106** | 10.74 → 4.07 |
+| `Set14_s25` | 14 | 24.01 → **31.75** | **+7.74** | **0.8907** | +0.3239 | 0.434 → **0.096** | 10.87 → 4.57 |
+| `Kodak24_s25` | 24 | 23.88 → **32.81** | **+8.93** | **0.8994** | +0.4100 | 0.562 → **0.102** | 9.81 → 3.59 |
+| `Kodak24_q10` | 24 | 28.08 → 26.79 | −1.29 | 0.8017 | +0.0249 | 0.323 → 0.279 | 7.32 → 5.13 |
+| `Kodak24_q20` | 24 | 30.35 → 30.09 | −0.25 | 0.8715 | +0.0169 | 0.197 → 0.182 | 5.04 → 4.40 |
+| `JPEG29_proxy_q10` | 29 | 27.60 → 26.78 | −0.81 | 0.8005 | +0.0274 | 0.308 → 0.275 | 7.12 → 5.05 |
+| `JPEG29_proxy_q20` | 29 | 29.86 → 29.81 | −0.04 | 0.8700 | +0.0168 | 0.186 → 0.175 | 4.93 → 4.35 |
+
+### 4. Stratified MiO100 Ablation (`n=48`, `results/phase2_mio100_ablation_summary.csv`)
+
+| Configuration | PSNR Gain (dB) | SSIM Gain | LPIPS ↓ | NIQE ↓ | Rollbacks | Wilcoxon `p` (PSNR) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Full MAIR++ (`nriqa`)** | **+0.56 ± 1.74** | **+0.0472** | **0.445** | **7.21** | 11 | — |
+| Full (`ref gate`, legacy) | −0.12 ± 1.44 | +0.0006 | 0.503 | 8.12 | 6 | **`0.0011`** |
+| − Quality Gate (C4) | +0.26 ± 2.08 | +0.0337 | 0.458 | 7.36 | 0 | **`0.0099`** |
+| − Re-detection (C2) | +0.37 ± 1.18 | +0.0444 | 0.447 | 7.20 | 10 | `0.1797` |
+| − DCP Expert (C1) | +0.25 ± 1.02 | +0.0407 | 0.449 | 7.24 | 11 | `0.1088` |
 
 ---
 
-## 🤖 Expert Model Registry
+## Expert Registry
 
-| Expert Key | Model | Stage | Speed | Quality | GPU |
-|------------|-------|-------|-------|---------|:---:|
-| `swinir_sr` | SwinIR Real-SR ×4 | Imaging | Medium | High | ✅ Optional |
-| `restormer_deblur` | Restormer Motion Deblur | Imaging | Slow | Very High | ✅ Optional |
-| `wiener_deblur` | Wiener Deconvolution **(C13)** | Imaging | Fast | **High** | ❌ |
-| `nafnet_lite_denoise` | NAFNet-Lite Channel Gating | Imaging | Fast | **High** | ❌ |
-| `opencv_denoise` | Non-Local Means | Imaging | Fast | Medium | ❌ |
-| `swinir_jpeg` | SwinIR JPEG-CAR | Compression | Medium | High | ✅ Optional |
-| `opencv_fast_jpeg` | NLM JPEG fallback | Compression | Very Fast | Low | ❌ |
-| `zero_dce_lowlight` | Zero-DCE Adaptive Curves | Scene | Fast | **High** | ❌ |
-| `clahe_lowlight` | CLAHE + Gamma | Scene | Very Fast | Medium | ❌ |
-| `dcp_dehaze` | Dark Channel Prior **(C1)** | Scene | Fast | High | ❌ |
-| `freq_derain` | Freq-Domain Rain Removal | Scene | Fast | **High** | ❌ |
-| `opencv_unsharp_deblur` | Unsharp Mask (fallback) | Imaging | Very Fast | Low | ❌ |
-
-> **Bold** = CPU-only experts that require no GPU and no pretrained weights.
-
----
-
-## 📊 Benchmark Results
-
-All benchmark result files (CSV + JSON) are committed in `results/`. Run `python setup_and_demo.py` to regenerate.
-
-| Dataset | Degradation | Avg SSIM Gain | Avg PSNR Gain | Notes |
-|---------|------------|:---:|:---:|-------|
-| `noise_test` | Gaussian Noise σ=30 | **+0.2931** | **+3.70 dB** | 🟢 Excellent |
-| `mixed_test` | JPEG + Noise | **+0.2428** | **+2.90 dB** | 🟢 Good |
-| `jpeg_test` | JPEG quality=10 | **+0.0264** | **+0.45 dB** | 🟡 Moderate |
-| `haze_test` | Atmospheric haze β=1.5 | **+0.07+** | **+1.2+ dB** | 🟢 Good |
-| `smoke_test` | Synthetic smoke | **+0.05+** | **+0.9+ dB** | 🟢 Good |
-| `blur_test` | Motion blur 25px | −0.0056 | +0.01 dB | 🔵 C4 rollback |
-| `lowlight_test` | Gamma darkening γ=3.5 | −0.0347 | −0.24 dB | 🔵 C4 rollback |
-
-> 🔵 **C4 rollbacks are intentional** — the Quality Gate detected the correction would harm quality and reverted to the original. The pipeline refuses to make things worse.
+| Expert Key | Model / Algorithm | Stage | Profile | GPU |
+| :--- | :--- | :--- | :---: | :---: |
+| `fbcnn_jpeg` | FBCNN Blind Color JPEG-CAR | Compression | Full | CUDA |
+| `swinir_jpeg` | SwinIR-M JPEG-CAR (in-process CUDA) | Compression | Full/Edge | Optional |
+| `opencv_fast_jpeg` | Fast NLM JPEG fallback | Compression | Edge | CPU |
+| `restormer_denoise` | Restormer Blind Color Denoise | Imaging | Full | CUDA |
+| `restormer_motion_deblur` | Restormer Motion Deblur | Imaging | Full | CUDA |
+| `restormer_defocus_deblur` | Restormer Single-Image Defocus Deblur | Imaging | Full | CUDA |
+| `swinir_sr` | SwinIR-M ×4 Real-SR (PSNR) | Imaging | Full | CUDA |
+| `nafnet_lite_denoise` | NAFNet-Lite Channel Gating | Imaging | Edge | CPU |
+| `wiener_deblur` | Wiener Deconvolution **(C13)** | Imaging | Edge | CPU |
+| `opencv_denoise` / `opencv_unsharp_deblur` | Classical baselines | Imaging | Fallback | CPU |
+| `restormer_derain` | Restormer Deraining | Scene | Full | CUDA |
+| `adaptive_fdiff_dcp` | Adaptive FDiff + Sky-Safe DCP **(C14)** | Scene | Full/Edge | CPU |
+| `adaptive_fdiff` | Adaptive FDiff Only | Scene | Ablation | CPU |
+| `dcp_dehaze` | Dark Channel Prior **(C1)** | Scene | Edge | CPU |
+| `freq_derain` | Frequency-Domain Rain Removal | Scene | Edge | CPU |
+| `zerodce_nn` | Pretrained Zero-DCE CNN (exposure-adaptive) | Scene | Full | CUDA |
+| `zero_dce_lowlight` / `clahe_lowlight` | Classical low-light enhancers | Scene | Edge | CPU |
 
 ---
 
-## ⚙️ Setup
+## Quick Start
 
-### Requirements
-
-- Python 3.9+
-- OpenCV, NumPy, scikit-image, einops (required)
-- PyTorch, LPIPS (optional — for C6 perceptual metrics)
-- SwinIR / Restormer weights (optional — for deep experts)
-
-### Installation
-
-```bash
-git clone https://github.com/ghostrider1001/MAIR_Project.git
-cd MAIR_Project
-
-# Phase 1 — core dependencies (required)
-python install_phase1_deps.py
-
-# Phase 2 — deep learning models (optional)
-python install_phase2_deps.py
-```
-
-**Windows:**
 ```powershell
-.\install_packages.ps1
+# Clone the active branch
+git clone https://github.com/aswinsanthosh2006/MAIR_Project.git
+cd MAIR_Project
+git checkout phase-2
+
+# Optional: pin caches to your project drive
+$env:TORCH_HOME="$PWD\models\torch_cache"
+$env:HF_HOME="$PWD\models\hf_cache"
+$env:PYIQA_CACHE_DIR="$PWD\models\pyiqa_cache"
+
+# Run single image through the pipeline (HTML report card C7)
+python run_pipeline.py --input path/to/image.png --report html
+
+# Generate Before | MAIR++ Output | Ground Truth comparison grid
+python scripts/visualize_grid.py --show
+
+# Run Router v2 MiO100 benchmark (auto-resumes)
+python scripts/run_phase3_router_eval.py --max-per-combo 20 --router-threshold 0.45
 ```
 
-**Manual pip:**
-```bash
-pip install opencv-python scikit-image numpy einops scipy matplotlib tqdm
-pip install torch torchvision lpips          # optional: C6
-pip install opencv-contrib-python            # optional: guided DCP filter
-```
-
-### Model Weights (Optional)
-
-| Expert | Weights Location |
-|--------|-----------------|
-| SwinIR SR / JPEG | `models/SwinIR/experiments/pretrained_models/` |
-| Restormer Deblur | `models/Restormer/Motion_Deblurring/pretrained_models/` |
-
-> All CPU experts work out of the box — no weights needed.
+> Full setup, dataset download, router training, and benchmark reproduction steps: **[REPLICATION.md](REPLICATION.md)**.
 
 ---
 
-## 🔁 Full Replication
+## Repository Structure
 
-> 📄 **See [REPLICATION.md](REPLICATION.md) for the complete step-by-step guide.**
-
-**Quick replication (5 commands):**
-
-```bash
-python install_phase1_deps.py                        # 1. install
-python datasets/generate_benchmark.py                # 2. generate datasets
-python evaluation/benchmark.py --all                 # 3. benchmark
-python experiments/run_ablation.py --all --fast_only # 4. ablation
-python setup_and_demo.py                             # 5. full demo + reports
-```
-
----
-
-## 🚀 Usage
-
-### Run on a Single Image
-
-```bash
-python run_pipeline.py --input path/to/image.jpg
-python run_pipeline.py --input image.jpg --report html      # HTML report (C7)
-python run_pipeline.py --input image.jpg --voting           # voting ensemble (C12)
-python run_pipeline.py --input image.jpg --no_memory        # disable memory (C9)
-python run_pipeline.py --input image.jpg --budget 30        # time budget (C11)
-python run_pipeline.py --input image.jpg --no_tsf           # legacy mode (ablation)
-```
-
-### Benchmark Evaluation
-
-```bash
-python evaluation/benchmark.py --list_sets                  # list available sets
-python evaluation/benchmark.py --all --max_images 3         # quick preview
-python evaluation/benchmark.py --all                        # full evaluation
-python evaluation/benchmark.py --all --voting               # with voting ensemble
-python run_all_benchmarks.py                                # all datasets, all configs
-python run_academic_eval.py                                  # academic benchmark suite
-python run_massive_eval.py                                   # massive evaluation run
-```
-
-### Ablation Studies
-
-```bash
-python experiments/run_ablation.py --experiment A1          # TSF vs Legacy
-python experiments/run_ablation.py --experiment A2          # Memory ON vs OFF (C9)
-python experiments/run_ablation.py --experiment A3          # Voting ON vs OFF (C12)
-python experiments/run_ablation.py --experiment A4          # Quality Gate ON vs OFF (C4)
-python experiments/run_ablation.py --experiment A5          # Full v2 vs v1
-python run_balanced_ablation.py                             # balanced dataset ablation
-python run_targeted_ablation.py                             # per-degradation breakdown
-python run_quality_gate_stats.py                            # C4 trigger statistics
-```
-
-### Smoke / Desmoke Pipeline
-
-```bash
-python run_desmoke.py --input image.jpg                     # desmoke single image
-python run_smoke_sweep.py                                   # sweep smoke densities
-python calculate_smoke_sweep_metrics.py                     # compute sweep metrics
-python summarize_smoke.py                                   # print summary table
-python evaluate_desmoke_lap.py                              # DeSmoke-LAP dataset eval
-python evaluate_synthetic_desmoke.py                        # synthetic desmoke eval
-python evaluate_clinical_metrics.py                         # clinical quality metrics
-```
-
-### Dataset Generation
-
-```bash
-python datasets/generate_benchmark.py                       # all types, 10 images each
-python datasets/generate_benchmark.py --types haze blur noise --n 20
-python make_better_smoke.py                                 # improved smoke generation
-python apply_standard_degradations.py                       # apply standard degradations
-python download_official_datasets.py                        # download benchmark datasets
-```
-
----
-
-## 📁 Project Structure
-
-```
+```text
 MAIR_Project/
-│
-├── run_pipeline.py              ← Main entry point
-├── setup_and_demo.py            ← Full automated demo
-├── run_desmoke.py               ← Desmoke pipeline entry point
-│
-├── agents/                      ← Agent hierarchy
-│   ├── base_agent.py            ← Abstract BaseAgent (observe/plan/act)
-│   ├── expert_agent.py          ← Single-expert wrapper
-│   └── restoration_agent.py    ← Top-level orchestrator
-│
-├── core/                        ← Core algorithms
-│   ├── degradation_detector.py ← 7-signal detector
-│   ├── dark_channel_prior.py   ← DCP algorithm  [C1, C3]
-│   ├── quality_gate.py         ← Rollback mechanism  [C4]
-│   ├── spatial_integrity.py    ← Dimension guard  [C5]
-│   ├── iterative_context.py    ← Re-detection tracker  [C2]
-│   ├── restoration_context.py  ← Attempt history tracker
-│   ├── restormer_arch.py       ← Restormer model architecture
-│   └── tool_registry.py        ← Expert metadata registry  [C11]
-│
-├── scheduler/                   ← Decision-making layer
-│   ├── scheduler.py             ← Three-Stage Scheduler (TSF)
-│   ├── expert_selector.py       ← Expert ranking  [C11]
-│   ├── reflection_engine.py     ← ACCEPT / RETRY / ESCALATE
-│   ├── confidence_policy.py     ← Confidence tiers  [C10]
-│   └── voting_scheduler.py      ← Voting ensemble  [C12]
-│
-├── experts/                     ← Restoration expert modules
-│   ├── dehaze_expert.py         ← DCP dehazing  [C1]
-│   ├── wiener_deblur_expert.py  ← Wiener deconvolution  [C13]
-│   ├── nafnet_lite_expert.py    ← NAFNet-Lite denoising
-│   ├── zero_dce_expert.py       ← Zero-DCE low-light
-│   ├── deraining_expert.py      ← Frequency rain removal
-│   ├── deblur_expert.py         ← Restormer motion deblur
-│   ├── denoise_expert.py        ← NLM denoising
-│   ├── sr_expert.py             ← SwinIR super-resolution
-│   ├── jpeg_expert.py           ← SwinIR JPEG-CAR
-│   ├── fastjpeg_expert.py       ← Fast NLM JPEG fallback
-│   ├── lowlight_expert.py       ← CLAHE low-light
-│   ├── swinir_expert.py         ← SwinIR wrapper
-│   └── unsharp_deblur_expert.py ← Unsharp mask fallback
-│
-├── memory/                      ← Case-based reasoning  [C9]
-│   ├── case_store.py            ← Record + cosine-similarity retrieval
-│   └── memory_planner.py        ← Cases → expert bias weights
-│
-├── evaluation/                  ← Quality measurement
-│   ├── quality_evaluator.py     ← SSIM + PSNR + LPIPS  [C6]
-│   ├── benchmark.py             ← Full benchmark runner
-│   ├── benchmark_synthetic.py   ← Synthetic dataset benchmark
-│   ├── clinical_evaluator.py    ← Clinical quality metrics
-│   ├── calibrate_thresholds.py ← Threshold calibration  [C8]
-│   └── calibrate_unpaired_thresholds.py
-│
-├── experiments/                 ← Ablation studies
-│   ├── run_ablation.py          ← A1–A5 ablation experiments
-│   ├── compare_experts.py       ← Side-by-side expert comparison
-│   └── test_deblur.py
-│
-├── datasets/                    ← Dataset generation & download
-│   ├── generate_benchmark.py    ← Synthetic degradation generator
-│   ├── generate_synthetic_smoke.py
-│   ├── download_official_datasets.py
-│   ├── download_academic_samples.py
-│   └── check_pairs.py
-│
-├── utils/
-│   ├── report_generator.py      ← HTML + console report cards  [C7]
-│   └── visualizer.py            ← Before/after image display
-│
+├── README.md                              ← Project overview & verified results
+├── REPLICATION.md                         ← Complete step-by-step replication guide
+├── CONTRIBUTIONS.md                       ← C1–C13 detailed contribution notes
+├── main.tex                               ← Manuscript source (pending Phase 4 table sync)
+├── requirements.txt / requirements_minimal.txt
+├── install_phase1_deps.py / install_phase2_deps.py / install_packages.ps1
+├── run_pipeline.py / run_desmoke.py / setup_and_demo.py
+├── run_ablation.py / run_balanced_ablation.py / run_targeted_ablation.py
+├── run_academic_eval.py / run_reside_eval.py / run_massive_eval.py
+├── run_smoke_sweep.py / evaluate_desmoke_lap.py / evaluate_synthetic_desmoke.py
+├── generate_paper_metrics.py / generate_academic_benchmarks.py
+├── test_thresholds.py / test_restormer.py / test_real_world.py / test_my_images.py
 ├── config/
-│   └── thresholds.json          ← Calibrated stage thresholds  [C8]
-│
-├── results/                     ← ✅ Committed — benchmark CSVs + JSONs
-│   ├── benchmark_<type>_<timestamp>.{csv,json}  ← Per-run metrics
-│   ├── desmoke_lap_eval.{csv,json}              ← DeSmoke-LAP evaluation
-│   └── synthetic_desmoke_*.csv                  ← Smoke evaluation
-│
-├── outputs/                     ← ✅ Root-level comparison PNGs committed
-│   └── comparison_Phase1_*.png  ← Before/after pipeline comparisons
-│
+│   └── thresholds.json                    ← Calibrated stage thresholds [C8]
+├── agents/                                ← Multi-agent hierarchy
+│   ├── __init__.py
+│   ├── base_agent.py
+│   ├── expert_agent.py
+│   └── restoration_agent.py
+├── core/                                  ← Detectors, router & safeguards
+│   ├── __init__.py
+│   ├── degradation_detector.py            ← Fixed 7-signal physics detector [C3]
+│   ├── learned_router.py                  ← MobileNetV3-Small + 6 physics hints [C16]
+│   ├── dark_channel_prior.py              ← Dark Channel Prior [C1, C3]
+│   ├── quality_gate.py                    ← Quality Gate rollback [C4]
+│   ├── spatial_integrity.py               ← Spatial Integrity Guard [C5]
+│   ├── iterative_context.py               ← Re-detection context [C2]
+│   ├── restoration_context.py             ← Attempt tracking
+│   ├── restormer_arch.py                  ← Restormer architecture
+│   └── tool_registry.py                   ← Expert metadata & profiles [C11, C17]
+├── scheduler/                             ← Three-Stage Reverse-Causal Scheduler
+│   ├── __init__.py
+│   ├── scheduler.py                       ← Unified Edge/Full/Router scheduler
+│   ├── expert_selector.py                 ← Resolution- & confidence-aware ranking [C11]
+│   ├── reflection_engine.py               ← ACCEPT / RETRY / ESCALATE logic
+│   ├── confidence_policy.py               ← Confidence-tiered filtering [C10]
+│   └── voting_scheduler.py                ← Top-2 voting ensemble [C12]
+├── experts/                               ← 18 Restoration expert wrappers & runners
+│   ├── __init__.py
+│   ├── _restormer_runner.py               ← CUDA-cached tiled Restormer runner
+│   ├── _swinir_runner.py                  ← CUDA-cached tiled SwinIR runner
+│   ├── adaptive_fdiff_expert.py           ← Adaptive FDiff + DCP fusion [C14]
+│   ├── fbcnn_jpeg_expert.py               ← Blind color JPEG-CAR
+│   ├── zerodce_nn_expert.py               ← Exposure-adaptive Zero-DCE CNN
+│   ├── dehaze_expert.py                   ← DCP dehazing [C1]
+│   ├── wiener_deblur_expert.py            ← Wiener deconvolution [C13]
+│   ├── nafnet_lite_expert.py              ← NAFNet-Lite denoiser
+│   ├── deraining_expert.py                ← Frequency-domain deraining
+│   ├── deblur_expert.py / denoise_expert.py / sr_expert.py / jpeg_expert.py
+│   ├── fastjpeg_expert.py / lowlight_expert.py / zero_dce_expert.py
+│   └── swinir_expert.py / unsharp_deblur_expert.py
+├── memory/                                ← Case-Based Reasoning [C9]
+│   ├── __init__.py
+│   ├── case_store.py
+│   └── memory_planner.py
+├── evaluation/                            ← Metrics, benchmarks & calibration
+│   ├── __init__.py
+│   ├── no_ref_metrics.py                  ← pyiqa suite (MANIQA/MUSIQ/CLIP-IQA/NIQE/DISTS/LPIPS) [C15]
+│   ├── quality_evaluator.py               ← PSNR / SSIM / LPIPS [C6]
+│   ├── clinical_evaluator.py              ← Clinical composite metrics
+│   ├── eval_mio100.py                     ← Official MiO100 evaluator
+│   ├── benchmark.py / benchmark_synthetic.py
+│   └── calibrate_thresholds.py / calibrate_unpaired_thresholds.py
+├── experiments/                           ← Ablations & expert comparisons
+│   ├── __init__.py
+│   ├── run_ablation.py
+│   ├── compare_experts.py
+│   └── test_deblur.py
+├── datasets/                              ← Dataset builders & metadata
+│   ├── build_clean_benchmarks.py          ← Deterministic clean benchmark builder (seed=42)
+│   ├── download_mio100.py                 ← Official MiO100 downloader
+│   ├── generate_mio100_degradations.py    ← 16-combo MiO100 generator
+│   ├── generate_benchmark.py / generate_synthetic_smoke.py
+│   ├── RESIDE/                            ← Dehazing pairs (Indoor/Outdoor)
+│   ├── DeSmoke-LAP dataset/               ← Laparoscopic smoke evaluation set
+│   ├── academic_subsets/                  ← Legacy evaluation subsets
+│   ├── MiO100/                            ← (gitignored) Official MiO100 HQ + Groups A/B/C
+│   └── clean_benchmarks/                  ← (gitignored) BSD68/Set14/Kodak24/JPEG29_proxy
+├── models/                                ← (gitignored) Pretrained weights & local caches
+│   ├── phase3_weights/                    ← Restormer, FBCNN, Zero-DCE weights
+│   ├── learned_router/                    ← router_mobilenetv3.pth
+│   └── {torch_cache,hf_cache,pyiqa_cache}/
+├── scripts/                               ← Phase 2–3 orchestration & visualization
+│   ├── run_phase2_suite.py                ← Phase 2 benchmark & ablation runner
+│   ├── run_phase3_suite.py                ← Phase 3 FDiff+DCP, clean & heuristic MiO100
+│   ├── train_learned_router.py            ← MobileNetV3 + physics router trainer
+│   ├── run_phase3_router_eval.py          ← Learned router MiO100 evaluator (resumable)
+│   └── visualize_grid.py                  ← Before | Output | GT visual grid generator
+├── utils/
+│   ├── __init__.py
+│   ├── report_generator.py                ← Console + HTML report card [C7]
+│   └── visualizer.py                      ← Comparison visualization helpers
 ├── notebooks/
-│   └── MAIR_Demo.ipynb          ← Interactive demo notebook
-│
-├── README.md                    ← This file
-├── REPLICATION.md               ← Full step-by-step replication guide
-├── CONTRIBUTIONS.md             ← Detailed contribution breakdown
-├── requirements.txt             ← Full dependency list
-├── requirements_minimal.txt     ← Core-only dependencies
-├── install_phase1_deps.py       ← Core installer
-├── install_phase2_deps.py       ← Deep model installer
-└── install_packages.ps1         ← Windows PowerShell installer
+│   └── MAIR_Demo.ipynb                    ← Interactive demonstration notebook
+├── outputs/                               ← Saved comparison PNGs & transient artifacts
+└── results/                               ← All verified reports, CSVs & JSONs
+    ├── PHASE2_REPORT.md
+    ├── PHASE3_REPORT.md
+    ├── PHASE3_ROUTER_REPORT.md
+    ├── PHASE3_ROUTER_V2_REPORT.md
+    ├── GUIDE_PROJECT_REPORT.md
+    ├── learned_router_metrics.json
+    ├── detector_confusion_matrix_pct.csv
+    ├── ablation_summary.csv
+    ├── phase2_mio100_ablation_summary.csv
+    ├── phase2_clean_benchmarks_summary.csv
+    ├── phase3_fdiff_ablation.csv
+    ├── phase3_clean_full_summary.csv
+    └── mio100_phase3_router_v2_{per_image,by_combo,by_group}.csv
 ```
 
 ---
 
-## 📐 Evaluation Metrics
+## Detailed Reports
 
-| Metric | Description | Better |
-|--------|-------------|--------|
-| **SSIM** | Structural Similarity Index | ↑ Higher |
-| **PSNR** | Peak Signal-to-Noise Ratio (dB) | ↑ Higher |
-| **LPIPS** | Learned Perceptual Image Patch Similarity [C6] | ↓ Lower |
-
----
-
-## 🔬 Ablation Experiments
-
-| ID | Name | Tests |
-|----|------|-------|
-| A1 | Three-Stage Framework vs Legacy | Stage ordering vs flat selection |
-| A2 | Memory-Augmented Planning (C9) | CaseStore ON vs OFF |
-| A3 | Expert Voting Ensemble (C12) | Voting ON vs OFF |
-| A4 | Quality Gate Rollback (C4) | Gate threshold 0.50 vs disabled |
-| A5 | Full MAIR+ v2 vs v1 Baseline | All 13 contributions vs TSF-only |
+- [Phase 2 Report (`nriqa` Gate, Clean & MiO100 Edge)](results/PHASE2_REPORT.md)
+- [Phase 3 Report (Adaptive FDiff+DCP & Clean Full)](results/PHASE3_REPORT.md)
+- [Phase 3 Router v1 Report (`n=320`)](results/PHASE3_ROUTER_REPORT.md)
+- [Phase 3 Router v2 Report (`n=320`, latest milestone)](results/PHASE3_ROUTER_V2_REPORT.md)
 
 ---
 
-## 📚 References
+## References
 
-- **Jiang et al.** (2026). *Multi-Agent Image Restoration*. IJCV 2026.
-- **He, Sun & Tang** (2011). *Single Image Haze Removal Using Dark Channel Prior*. IEEE TPAMI.
-- **Liang et al.** (2021). *SwinIR: Image Restoration Using Swin Transformer*. ICCV 2021.
+- **Jiang et al.** (2026). *Multi-Agent Image Restoration*. `arXiv:2503.09403v2`, IJCV 2026.
+- **Zhu et al.** (2025). *An Intelligent Agentic System for Complex Image Restoration Problems (AgenticIR)*. ICLR 2025.
 - **Zamir et al.** (2022). *Restormer: Efficient Transformer for High-Resolution Image Restoration*. CVPR 2022.
-- **Li et al.** (2020). *Zero-Reference Deep Curve Estimation for Low-Light Enhancement*. CVPR 2020.
-- **Chen et al.** (2022). *Simple Baselines for Image Restoration (NAFNet)*. ECCV 2022.
-- **Zhang et al.** (2018). *The Unreasonable Effectiveness of Deep Features as a Perceptual Metric*. CVPR 2018.
-
----
-
-<div align="center">
-
-**MAIR+ v2** · Python & OpenCV · IJCV 2026 Replication + 13 Original Contributions
-
-</div>
+- **Liang et al.** (2021). *SwinIR: Image Restoration Using Swin Transformer*. ICCV 2021.
+- **Jiang et al.** (2021). *Towards Flexible Blind JPEG Artifacts Removal (FBCNN)*. ICCV 2021.
+- **Li et al.** (2020). *Zero-Reference Deep Curve Estimation for Low-Light Enhancement (Zero-DCE)*. CVPR 2020.
+- **He, Sun & Tang** (2011). *Single Image Haze Removal Using Dark Channel Prior*. IEEE TPAMI.
