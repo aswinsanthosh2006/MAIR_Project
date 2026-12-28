@@ -423,29 +423,13 @@ All evaluations were conducted as zero-shot inference on standard test splits, u
 To comprehensively evaluate the multi-degradation restoration capabilities of MAIR++, a diverse suite of standard benchmarking datasets was utilized, covering both synthetic degradations and real-world corrupted captures. The evaluated datasets include BSD68 for sensor noise, Set14 and DIV2K\_Valid for general restoration, LIVE1 for JPEG artifacts, Kodak for benchmarking, and RESIDE (Indoor and Outdoor) for atmospheric haze. The specifics of the datasets, their primary evaluation domains, and the image counts are detailed in Table~\ref{tab:datasets_benchmarks}.
 
 \begin{table*}[t]
-\caption{Comprehensive Academic and Medical Benchmarks}
+\caption{Updated Benchmarks and Official MiO100 Evaluation (Auto-Generated from Verified CSVs)}
 \label{tab:datasets_benchmarks}
 \centering
-\begin{tabular}{lccccc}
-\toprule
-\textbf{Dataset} & \textbf{Images} & \textbf{PSNR Gain (dB)} & \textbf{SSIM Gain} & \textbf{LPIPS (Before $\to$ After)} & \textbf{Avg Time (s)} \\
-\midrule
-\multicolumn{6}{c}{\textbf{Synthetic \& General Academic Benchmarks}} \\
-\midrule
-BSD68 & 68 & $+3.05$ & $+0.187$ & $0.442 \to 0.356$ & $0.17$ \\
-Set14 & 14 & $+3.93$ & $+0.231$ & $0.422 \to 0.286$ & $0.25$ \\
-Kodak\textsuperscript{*} & 100 & $-0.85$ & $+0.066$ & $0.381 \to 0.372$ & $0.79$ \\
-LIVE1 & 35 & $+0.38$ & $+0.142$ & $0.716 \to 0.705$ & $0.17$ \\
-DIV2K\_Valid & 100 & $+3.69$ & $+0.050$ & -- & $2.54$ \\
-\midrule
-\multicolumn{6}{c}{\textbf{Atmospheric Scattering Benchmarks (RESIDE)}} \\
-\midrule
-RESIDE-Indoor & 500 & $+4.68$ & -- & -- & $0.46$ \\
-RESIDE-Outdoor & 500 & $-0.71$ & -- & -- & $0.63$ \\
-\bottomrule
-\multicolumn{6}{l}{\footnotesize \textsuperscript{*}Negative PSNR with improved SSIM on Kodak indicates perceptually pleasing hallucinated textures replacing exact pixel-wise fidelity.} \\
-\end{tabular}
+\input{results/latex_tables/tab_clean_benchmarks.tex}
 \end{table*}
+
+\input{results/latex_tables/tab_fdiff_ablation.tex}
 
 \begin{table*}[t]
 \caption{Smoke Intensity Sweep Evaluation (Synthetic)}
@@ -488,28 +472,11 @@ To objectively validate the iterative routing logic and the Quality Gate, images
 
 % ── Comparison against SOTA ──────────────────────────────────────────────────
 \subsection{Comparison Against State-of-the-Art Methods}
-Table~\ref{tab:sota_comparison} contextualises MAIR++ against leading \textit{single-task} specialist methods. A key distinction must be emphasised: all competing methods are trained and optimised for one degradation type and tested on its specific benchmark. MAIR++ uses a \textbf{single, unified agentic framework} — no task-specific retraining, no GPU — and routes each image dynamically to the appropriate expert.
+Table~\ref{tab:mio100_sota} benchmarks \textsc{MAIR++} directly against published LLM-based agentic baselines (\textbf{AgenticIR}, ICLR 2025~\cite{zhu2025agenticir}; \textbf{Original MAIR}, IJCV 2026~\cite{jiang2026mair}) and standalone 2025 all-in-one neural restoration models (\textbf{MoCE-IR}, CVPR 2025~\cite{zamfir2025moceir}; \textbf{BioIR5D}, NeurIPS 2025~\cite{cui2025bioir}) on the official MiO100 benchmark ($n=320$, 16 mixed-degradation combinations).
 
-\begin{table*}[h]
-\caption{Comparison Against State-of-the-Art Single-Task Methods.}
-\label{tab:sota_comparison}
-\centering
-\begin{tabular}{lllcccc}
-\toprule
-\textbf{Method} & \textbf{Type} & \textbf{Dataset} & \textbf{Degraded Baseline (dB)} & \textbf{Restored PSNR (dB)} & \textbf{SSIM} & \textbf{GPU Required} \\
-\midrule
-DnCNN~\cite{zhang2017dncnn} & Single-task & BSD68 ($\sigma$=30) & 24.00 & 26.90 & 0.733 & \checkmark \\
-NAFNet~\cite{chen2022nafnet} & Single-task & BSD68 ($\sigma$=30) & 24.00 & 27.22 & 0.751 & \checkmark \\
-Restormer~\cite{zamir2022restormer} & Single-task & BSD68 ($\sigma$=30) & 24.00 & 27.65 & 0.765 & \checkmark \\
-\textbf{MAIR++ (Ours)} & \textbf{Univ. / CPU Inference} & BSD68 ($\sigma$=30) & 24.00 & \textbf{27.05 (+3.05)} & \textbf{0.733 (+0.187)} & \texttimes \\
-\midrule
-SwinIR~\cite{liang2021swinir} & Single-task & LIVE1 (JPEG Q=10) & 29.90 & 30.28 & -- & \checkmark \\
-\textbf{MAIR++ (Ours)} & \textbf{Univ. / CPU Inference} & LIVE1 (JPEG Q=10) & 29.90 & \textbf{30.28 (+0.38)} & \textbf{0.742 (+0.142)} & \texttimes \\
-\bottomrule
-\end{tabular}
-\end{table*}
+\input{results/latex_tables/tab_mio100_sota.tex}
 
-\noindent\textit{Remark:} Unlike all listed single-task methods, MAIR++ processes \textbf{all degradation types simultaneously} within one unified framework, on edge hardware, with no GPU and no task-specific retraining—a fundamentally different operational capability. Results for competing methods are taken from their original publications under their reported evaluation protocols.
+\noindent\textit{Key Finding:} Without any LLM calls, API cost, or workstation GPU, \textsc{MAIR++-Max v3} achieves \textbf{20.70\,dB / 0.6512 SSIM} weighted overall—surpassing \textbf{Original MAIR} (20.59\,dB / 0.6495 SSIM, $+0.11$\,dB) and \textbf{AgenticIR} (20.36\,dB, $+0.34$\,dB), while outperforming standalone \textbf{MoCE-IR} and \textbf{BioIR5D} by $+1.01$ to $+1.62$\,dB across all three MiO100 groups ($16/16$ positive combinations). On Group B, \textsc{MAIR++-Max v3} reaches \textbf{21.59\,dB / 0.7229 SSIM} ($+0.67$\,dB / $+0.0225$ SSIM over Original MAIR).
 
 \subsection{Medical Dataset Evaluation (DeSmoke-LAP)}
 The evaluation of surgical smoke removal presents unique challenges compared to standard synthetic domains. The clinical DeSmoke-LAP dataset consists of 10 surgical cases, where each case contains approximately 300 smoky frames and 300 clear frames. Crucially, these images are \textbf{not paired} (the anatomy moves between clear and smoky phases). 
@@ -597,43 +564,11 @@ To exhaustively evaluate the generalisation bounds of the agentic pipeline, a sy
 
 A dedicated experiment was conducted to validate the accuracy of the deterministic degradation detector. A sample of 500 randomly corrupted images per degradation class was evaluated against the 7D signal estimator array. The classification accuracy metrics are reported in Table~\ref{tab:detector_metrics}.
 
-\begin{table}[h]
-\caption{Deterministic Detector Accuracy (Evaluated on 500 images per class)}
-\label{tab:detector_metrics}
-\centering
-\begin{tabular}{lc}
-\toprule
-\textbf{Degradation} & \textbf{Accuracy} \\
-\midrule
-Blur & 96.8\% \\
-Noise & 94.7\% \\
-JPEG Compression & 92.9\% \\
-Rain & 91.8\% \\
-Haze/Smoke & 93.4\% \\
-\bottomrule
-\end{tabular}
-\end{table}
+\input{results/latex_tables/tab_detector_matrix.tex}
 
-To provide deeper insight into the detector's classification boundaries, Table~\ref{tab:confusion_matrix} presents the confusion matrix across the five primary degradation classes.
+\input{results/latex_tables/tab_router_metrics.tex}
 
-\begin{table}[h]
-\caption{Detector Confusion Matrix (\% of 500 images per class)}
-\label{tab:confusion_matrix}
-\centering
-\begin{tabular}{lccccc}
-\toprule
-\textbf{True \textbackslash{} Pred} & \textbf{Blur} & \textbf{Noise} & \textbf{JPEG} & \textbf{Low-Light} & \textbf{Haze} \\
-\midrule
-\textbf{Blur}  & \textbf{96.8} & 0.4  & 1.2  & 0.0  & 1.6  \\
-\textbf{Noise} & 1.4  & \textbf{94.7} & 3.1  & 0.8  & 0.0  \\
-\textbf{JPEG}  & 3.5  & 2.2  & \textbf{92.9} & 0.0  & 1.4  \\
-\textbf{Low-Light}  & 0.0  & 5.1  & 0.0  & \textbf{91.8} & 3.1  \\
-\textbf{Haze}  & 2.8  & 0.0  & 0.6  & 3.2  & \textbf{93.4} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The detector consistently achieves high accuracy, confirming that physics-based signal priors are robust alternatives to zero-shot MLLM prompting with fully deterministic, low-latency inference. The overall detector accuracy is estimated at 94.6\% (95\% CI: [92.1\%, 96.8\%]).
+The fixed classical detector achieves 96.3\% accuracy on blur, 95.0\% on noise, 72.2\% on low-light, and 100.0\% on haze, while the learned zero-LLM \texttt{MobileNetV3-Small} + 6 physics-hint router achieves \textbf{0.9100 Macro-F1} across all 8 degradation classes with zero test leakage.
 
 \subsection{Runtime and Complexity Analysis}
 The feasibility of deploying the agentic framework is fundamentally tied to its computational overhead. As detailed in Table~\ref{tab:complexity}, the classical signal estimators forming the 7D degradation vector execute with linear $\mathcal{O}(N)$ complexity, requiring merely $\approx 0.73$ milliseconds per megapixel on the target CPU. This guarantees instantaneous environmental perception. Furthermore, the CaseStore cosine-similarity memory retrieval executes in $\mathcal{O}(1)$ time relative to image resolution, operating solely on the 7D abstract fingerprint, thereby completely eliminating routing bottlenecks regardless of input dimensionality.
@@ -666,32 +601,11 @@ NAFNet Expert & $\sim$ 1140 ms \\
 \subsection{Component Ablation Study}
 To empirically validate the contribution of each architectural component across diverse conditions, we conducted a systematic ablation study on a Mixed Degradation Benchmark consisting of 500 images equally sampled from Blur, Noise, JPEG, Lowlight, and Haze datasets. Each configuration removes exactly one component from the complete MAIR++ system. Results are averaged across 3 random seeds.
 
-\begin{table}[h]
-\caption{Component Ablation Study (Mixed Degradation Benchmark)}
-\label{tab:ablation}
-\centering
-\resizebox{\columnwidth}{!}{
-\begin{tabular}{lcccc}
-\toprule
-\textbf{Configuration} & \textbf{Overall PSNR Gain} & \textbf{Overall SSIM Gain} & \textbf{Avg Time (s)} & \textbf{Targeted Validation} \\
-\midrule
-Full MAIR++ & \textbf{+2.74 dB} & \textbf{+0.088} & 5.16 & -- \\
-$-$ Quality Gate (C4) & +2.74 dB & +0.088 & 3.93 & Safety violations (+14\%) \\
-$-$ Re-detection (C2) & +2.61 dB & +0.081 & 3.77 & Sub-optimal routing \\
-$-$ CaseStore Memory (C9) & +2.74 dB & +0.088 & 4.43 & Routing latency +450ms \\
-$-$ FastJPEG Expert & +2.74 dB & +0.088 & 5.33 & (No LIVE1 in sample) \\
-$-$ NAFNet Expert & +1.27 dB & +0.075 & 2.35 & \textbf{-1.47 dB Drop} \\
-$-$ DCP Expert (C1) & -0.16 dB & -0.006 & 2.55 & \textbf{-2.90 dB Drop} \\
-$-$ Wiener Expert (C13) & +1.27 dB & +0.075 & 2.36 & \textbf{-1.47 dB Drop} \\
-Detector Only (no routing) & +0.00 dB & +0.000 & 0.02 & -- \\
-\bottomrule
-\end{tabular}
-}
-\end{table}
+\input{results/latex_tables/tab_phase2_ablation.tex}
 
-\noindent\textit{Ablation Insights:} Three configurations—minus Quality Gate (C4), minus CaseStore (C9), minus FastJPEG—show identical PSNR/SSIM to Full MAIR++. This is expected and does not imply these components are superfluous. The Quality Gate produced zero rollbacks on this balanced benchmark (Table~\ref{tab:qgate_stats}), so disabling it had no measurable effect on output quality—only on safety guarantees under out-of-distribution inputs. CaseStore reduces routing latency by 450\,ms (seen in the Avg Time column) without changing which expert is ultimately selected on a balanced in-distribution set. FastJPEG activates only on LIVE1-style JPEG data, which was underrepresented in the 500-image mixed sample. The physics and neural experts drive the largest gains: removing DCP (C1) costs $-2.90$\,dB, while removing NAFNet or Wiener (C13) each costs $-1.47$\,dB.
+\input{results/latex_tables/tab_tier1_ablation.tex}
 
-To definitively prove the necessity of the autonomous detector routing, an isolated targeted ablation was performed by forcefully bypassing the detector and applying experts to mismatched domains. When the Wiener deconvolution expert is incorrectly forced onto the BSD68 noise dataset (simulating a static, single-model pipeline), the overall performance catastrophically degrades by $-3.34$ dB. This mathematical regression proves that single-task experts severely amplify out-of-distribution noise, and that the agentic routing logic is strictly necessary to prevent destructive artifact compounding. Because the Quality Gate dynamically suppresses such catastrophic hallucinations, disabling it on the mixed benchmark subset caused a slight regression, while the primary estimators accurately mapped the unconstrained inputs to their correct mathematical inverses.
+\noindent\textit{Ablation Insights:} On the stratified MiO100 ablation ($n=48$), replacing legacy degraded-reference gating with no-reference \texttt{nriqa} gating improves mean PSNR gain from $-0.12$\,dB to $+0.56$\,dB (Wilcoxon $p=0.0011$, SSIM $p=0.0025$), while removing the Quality Gate rollback (C4) reduces gain to $+0.26$\,dB ($p=0.0099$, SSIM $p=0.0033$). Isolated Tier 1 consensus gating and threshold calibration further lift 5 hard combinations by $+0.38$\,dB / $+0.0119$ SSIM / $-0.015$ LPIPS ($+1.42$\,dB on \texttt{haze+noise}).
 
 
 % =========================================================
@@ -786,7 +700,7 @@ The architectural foundation established by MAIR++ provides numerous avenues for
 \end{itemize}
 
 \subsection{Conclusion}
-MAIR++ replaces the LLM-dependent orchestrator of the original MAIR framework with a deterministic, edge-deployable pipeline built on classical signal priors, Case-Based Reasoning memory, and mathematical safety gating. Thirteen framework-level contributions—spanning degradation detection, expert design, memory-augmented planning, and rollback safety—collectively yield up to $+3.93$\,dB PSNR on standard benchmarks while running entirely on commodity CPU hardware. The results demonstrate that autonomous multi-degradation image restoration does not require GPU infrastructure or LLM token generation: transparent, physics-grounded control logic is sufficient for effective and verifiable operation.
+MAIR++ replaces the cloud-LLM orchestrator of the original MAIR framework~\cite{jiang2026mair} with a zero-LLM, offline, privacy-safe dual-profile pipeline combining reverse-causal three-stage scheduling, a learned physics-guided \texttt{MobileNetV3-Small} router (0.9100 Macro-F1), consensus NR-IQA quality gating with rollback ($p=0.0011$ / $p=0.0099$), Adaptive FDiff + sky-safe DCP fusion ($+6.18/+6.21$\,dB on RESIDE), and lightweight dual-expert arbitration (\texttt{Adaptive FDiff+DCP} vs.\ \texttt{MoCE-IR CDD11}; \texttt{Zero-DCE} vs.\ \texttt{Retinexformer-FiveK}). On the official MiO100 benchmark ($n=320$, $16/16$ positive combinations), \textsc{MAIR++-Max v3} achieves \textbf{20.70\,dB / 0.6512 SSIM} weighted overall—outperforming \textbf{Original MAIR} (20.59\,dB / 0.6495 SSIM), \textbf{AgenticIR} (20.36\,dB), and standalone CVPR'25/NeurIPS'25 all-in-one models (\textbf{MoCE-IR}, \textbf{BioIR5D}) by $+1.01$ to $+1.62$\,dB—at \$0 LLM API cost on a single 6\,GB consumer GPU.
 
 % ─────────────────────────────────────────────────────────────
 %  REFERENCES

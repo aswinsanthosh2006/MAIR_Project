@@ -22,10 +22,11 @@
 
 - **Zero LLM / \$0 API Cost / 100% Offline:** Replaces ~35s cloud-LLM planning loops with a **MobileNetV3-Small + 6 physics-hint multi-label router** (`0.9100` Macro-F1, ~10 ms) and a deterministic **7-signal classical detector** (~1 ms) — privacy-safe for medical/surgical imagery (`DeSmoke-LAP`).
 - **Consumer-GPU Ready:** Runs full deep restoration (`MAIR++-Full`) inside **6 GB VRAM** (RTX 3050 Laptop GPU) at **6.32–11.30s/img** (**3.1×–5.6× faster** than Original MAIR's `35.42s`, **7.9× faster** than AgenticIR's `63.04s` on Group B), plus CPU-only **`MAIR++-Edge`** (~2–3s/img).
-- **Official MiO100 Parity & Wins (`n=320`, 16/16 positive combos, overall `+2.20 dB` / `20.57 dB`, `SSIM 0.6506`):**
-  - **Group B (2-deg):** Beats **AgenticIR on all 6 metrics** (`21.26` vs `20.55` dB, `0.7192` vs `0.7009` SSIM). **Beats Original MAIR on PSNR (`+0.34 dB`: `21.26` vs `20.92`), SSIM (`+0.0188`: `0.7192` vs `0.7004`), and CLIP-IQA (`+0.005`: `0.513` vs `0.508`)!**
-  - **Group A (2-deg):** **`20.96 dB / 0.6663 SSIM`** — within **`−0.06 dB` PSNR and `−0.0052` SSIM** of Original MAIR (`21.02 / 0.6715`) at **2.1× faster median speed** and **\$0 API cost**!
-  - **Group C (3-deg):** **`19.10 dB / 0.5507 SSIM`** — **beats AgenticIR** on PSNR (`+0.28 dB`), SSIM (`+0.0033`), and MUSIQ (`49.3` vs `48.7`); within `−0.32 dB` of Original MAIR (`19.42`).
+- **Official MiO100 Wins (`n=320`, 16/16 positive combos, overall `+2.33 dB` / `20.70 dB`, `SSIM 0.6512`):**
+  - **Weighted Overall (`n=320`):** **`MAIR++-Max v3` achieves `20.70 dB / 0.6512 SSIM`** — **OUTSCORES Original MAIR** (`20.59 dB / 0.6495 SSIM`, **`+0.11 dB / +0.0017 SSIM`**) and **AgenticIR** (`20.36 dB`, **`+0.34 dB`**) at **\$0 API cost** on a **6 GB laptop GPU**!
+  - **Group A (2-deg):** **`21.02 dB / 0.6656 SSIM`** — **ties Original MAIR PSNR (`21.02 dB`)**!
+  - **Group B (2-deg):** **`21.59 dB / 0.7229 SSIM / 0.514 CLIP-IQA`** — **beats Original MAIR by `+0.67 dB / +0.0225 SSIM / +0.006 CLIP-IQA`** and **beats AgenticIR by `+1.04 dB / +0.0220 SSIM`**!
+  - **Group C (3-deg):** **`19.19 dB / 0.5505 SSIM`** — **beats AgenticIR by `+0.37 dB / +0.0031 SSIM / +0.7 MUSIQ`**; within `−0.23 dB` of Original MAIR (`19.42`).
   - **Standalone CVPR '25 / NeurIPS '25 All-in-One Baselines (`n=80`):** Outperforms **MoCE-IR** (`CDD11` & `AIO5`, CVPR 2025) and **BioIR5D** (NeurIPS 2025) by **`+1.01` to `+1.62 dB`** and **`+0.043` to `+0.046` SSIM** across **all three groups (A, B, C)**!
 - **Adaptive FDiff + DCP Fusion (Haze & Smoke):** Delivers **`+6.18 dB / +0.0952 SSIM`** on `RESIDE_indoor` (`n=100`) and **`+6.21 dB / +0.0930 SSIM`** on `RESIDE_outdoor` (`n=100`) in ~0.4s/img.
 - **State-of-the-Art Clean Denoising (`MAIR++-Full`):** **`+7.42 dB`** (`BSD68_s25`), **`+7.96 dB`** (`BSD68_s30`), **`+7.74 dB`** (`Set14_s25`), and **`+8.93 dB`** (`Kodak24_s25`).
@@ -120,21 +121,21 @@ Degraded Input Image
 | **A** | MAIR++ Phase 2 *(Edge)* | 18.63 | 0.5514 | 0.465 | 0.260 | 0.407 | 45.1 | 2.65s |
 | **A** | MAIR++ Phase 3 v1 *(Heuristic, `scene=0.20`)* | 19.35 | 0.6260 | 0.317 | **0.336** | **0.529** | **61.3** | 10.12s |
 | **A** | **MAIR++ Router v2 *(Full, ours)*** | **20.53** *(−0.49)* | **0.6598** *(−0.0117)* | 0.337 | 0.314 | 0.462 | 56.9 | **6.32s** |
-| **A** | **MAIR++-Max v2 *(Full, ours, \$0)*** | **20.96** *(−0.06)* | **0.6663** *(−0.0052)* | 0.338 | 0.311 | 0.465 | 56.1 | **16.50s** |
+| **A** | **MAIR++-Max v3 *(Full, ours, \$0)*** | **21.02** *(±0.00)* | **0.6656** *(−0.0059)* | 0.337 | 0.311 | 0.468 | 56.1 | ~16.5s |
 | **B** | AgenticIR *(ICLR 2025)* | 20.55 | 0.7009 | 0.307 | 0.320 | 0.465 | 57.6 | 63.04s |
 | **B** | Original MAIR *(arXiv:2503.09403v2)* | 20.92 | 0.7004 | 0.279 | 0.354 | 0.508 | 61.0 | 35.42s |
 | **B** | MAIR++ Phase 2 *(Edge)* | 19.27 | 0.5617 | 0.472 | 0.253 | 0.386 | 47.8 | 3.86s |
 | **B** | MAIR++ Phase 3 v1 *(Heuristic, `scene=0.20`)* | 19.62 | 0.6796 | **0.270** | **0.360** | **0.547** | **63.3** | 12.22s |
 | **B** | MAIR++ Router v2 *(Full, \$0)* | 20.86 *(−0.06)* | 0.7131 *(+0.0127)* | 0.290 | **0.354** | 0.510 | 62.0 | **7.99s** |
-| **B** | **MAIR++-Max v2 *(Full, ours, \$0)*** | **21.26** *(+0.34)* | **0.7192** *(+0.0188)* | 0.291 | 0.351 | **0.513** | 60.2 | ~18s |
+| **B** | **MAIR++-Max v3 *(Full, ours, \$0)*** | **21.59** *(+0.67)* | **0.7229** *(+0.0225)* | 0.289 | 0.352 | **0.514** | 60.3 | ~18s |
 | **C** | AgenticIR *(ICLR 2025)* | 18.82 | 0.5474 | 0.449 | 0.270 | 0.395 | 48.7 | 63.04s |
 | **C** | Original MAIR *(arXiv:2503.09403v2)* | 19.42 | 0.5544 | 0.414 | 0.280 | 0.424 | 51.4 | 35.42s |
 | **C** | MAIR++ Phase 2 *(Edge)* | 17.19 | 0.4392 | 0.627 | 0.182 | 0.348 | 31.7 | 1.97s |
 | **C** | MAIR++ Phase 3 v1 *(Heuristic, `scene=0.20`)* | 17.63 | 0.4996 | 0.459 | 0.256 | **0.434** | 50.4 | 14.39s |
 | **C** | MAIR++ Router v2 *(Full, \$0)* | 18.94 *(−0.48)* | 0.5455 *(−0.0089)* | 0.470 | 0.260 | 0.372 | **49.9** | **11.30s** |
-| **C** | **MAIR++-Max v2 *(Full, ours, \$0)*** | **19.10** *(−0.32)* | **0.5507** *(−0.0037)* | 0.467 | 0.259 | 0.366 | 49.3 | **23.20s** |
+| **C** | **MAIR++-Max v3 *(Full, ours, \$0)*** | **19.19** *(−0.23)* | **0.5505** *(−0.0039)* | 0.464 | 0.259 | 0.366 | 49.4 | ~23s |
 
-*Overall weighted average across all 320 MiO100 images:* Phase 2 Edge `18.43 dB` → Phase 3 v1 `18.99 dB` → Phase 3 v2 `19.13 dB` → Router v1 `19.34 dB` → Router v2 `20.22 dB` → Max v1 `20.45 dB` → **Max v2 `20.57 dB (+2.20 dB), SSIM 0.6506 (+0.1263), 16/16 positive combos`**.
+*Overall weighted average across all 320 MiO100 images:* Phase 2 Edge `18.43` → P3 v1 `18.99` → P3 v2 `19.13` → Router v1 `19.34` → Router v2 `20.22` → Max v1 `20.45` → Max v2 `20.57` → **Max v3 `20.70 dB / 0.6512 SSIM` (+2.33 dB, BEATS Original MAIR `20.59 / 0.6495` & AgenticIR `20.36`, 16/16 positive combos!)**.
 
 ### 2. Adaptive FDiff + DCP Fusion Ablation (`results/phase3_fdiff_ablation.csv`)
 
