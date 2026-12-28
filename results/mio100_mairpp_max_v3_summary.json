@@ -1,0 +1,34 @@
+{
+  "overall": {
+    "base_psnr": 18.372445389663863,
+    "rest_psnr": 20.7038959346316,
+    "psnr_gain": 2.3314505449677396,
+    "base_ssim": 0.5243032900392859,
+    "rest_ssim": 0.6511569161156194,
+    "ssim_gain": 0.1268536260763336,
+    "runtime_s": 36.84243884459138,
+    "rollback_count": 0.09375,
+    "invocations": 2.30625,
+    "base_lpips": 0.5318629313260317,
+    "rest_lpips": 0.3565703253960237,
+    "base_dists": 0.2924871325492859,
+    "rest_dists": 0.20989259090274573,
+    "rest_niqe": 5.99520813661764,
+    "rest_maniqa": 0.3082754919305444,
+    "rest_musiq": 55.44032964706421,
+    "rest_clipiqa": 0.4538018223363906,
+    "n_images": 320,
+    "pos_combos": 16
+  },
+  "thresholds": {
+    "jpeg": 0.45,
+    "denoise": 0.3,
+    "sr": 0.45,
+    "motion_blur": 0.4,
+    "defocus_blur": 0.45,
+    "rain": 0.55,
+    "haze": 0.38,
+    "lowlight": 0.45
+  },
+  "dark_cutoff": 75.0
+}
