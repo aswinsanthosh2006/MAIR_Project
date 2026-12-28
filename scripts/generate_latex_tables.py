@@ -230,6 +230,34 @@ def build_tier1_ablation():
     _write("tab_tier1_ablation.tex", lines)
 
 
+def build_max_v3_ablation():
+    p = os.path.join(RES, "max_v3_ablation_summary.csv")
+    if not os.path.exists(p):
+        return
+    df = pd.read_csv(p)
+    lines = [
+        r"\begin{table}[t]",
+        r"\centering",
+        r"\caption{\textsc{MAIR++-Max v3} component ablation on stratified MiO100 ($n=32$, 2 images/combo $\times$ 16 combos; paired Wilcoxon signed-rank test and Cohen's $d$).}",
+        r"\label{tab:max_v3_ablation}",
+        r"\small",
+        r"\begin{tabular}{lccccccc}",
+        r"\toprule",
+        r"\textbf{Configuration} & \textbf{PSNR$\uparrow$} & \textbf{$\Delta$Gain} & \textbf{$\Delta$vs Full} & \textbf{SSIM$\uparrow$} & \textbf{RB} & \textbf{$p$} & \textbf{Cohen's $d$} \\",
+        r"\midrule",
+    ]
+    for _, r in df.iterrows():
+        pstr = "--" if pd.isna(r["wilcoxon_p"]) else f"{r['wilcoxon_p']:.4f}"
+        dstr = "--" if r["config"].startswith("Full") else f"{r['cohens_d']:+.3f}"
+        dvf = "--" if r["config"].startswith("Full") else f"{r['delta_vs_full']:+.2f}"
+        lines.append(
+            f"{_tex_esc(r['config'])} & {r['psnr']:.2f} & {r['psnr_gain']:+.2f} & {dvf} & "
+            f"{r['ssim']:.4f} & {int(r['rollbacks'])} & {pstr} & {dstr} \\\\"
+        )
+    lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
+    _write("tab_max_v3_ablation.tex", lines)
+
+
 if __name__ == "__main__":
     build_detector_matrix()
     build_router_metrics()
@@ -238,4 +266,5 @@ if __name__ == "__main__":
     build_phase2_ablation()
     build_mio100_sota()
     build_tier1_ablation()
+    build_max_v3_ablation()
     print(f"[DONE] All LaTeX tables written to {OUT}")
