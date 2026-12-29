@@ -165,9 +165,9 @@ def build_phase2_ablation():
 def build_mio100_sota():
     edge = pd.read_csv(os.path.join(RES, "mio100_full_nriqa_by_group.csv")).set_index("group")
     rv2 = pd.read_csv(os.path.join(RES, "mio100_phase3_router_v2_by_group.csv")).set_index("group")
-    max_path = os.path.join(RES, "mio100_mairpp_max_v3_by_group.csv")
+    max_path = os.path.join(RES, "mio100_mairpp_max_v3_full1440_by_group.csv")
     if not os.path.exists(max_path):
-        max_path = os.path.join(RES, "mio100_mairpp_max_v2_by_group.csv")
+        max_path = os.path.join(RES, "mio100_mairpp_max_v3_by_group.csv")
     mx = pd.read_csv(max_path).set_index("group") if os.path.exists(max_path) else None
     aio_path = os.path.join(RES, "sota_aio_probe_mio100.csv")
     aio = pd.read_csv(aio_path).groupby(["group", "model"])[["psnr", "ssim", "time_s"]].mean() if os.path.exists(aio_path) else None
@@ -198,7 +198,7 @@ def build_mio100_sota():
         lines.append(f"{g} & \\textsc{{MAIR++-Router v2}} (\\$0, 6\\,GB) & {rr['rest_psnr']:.2f} & {rr['rest_ssim']:.4f} & {rr['rest_lpips']:.3f} & {rr['rest_maniqa']:.3f} & {rr['rest_clipiqa']:.3f} & {rr['rest_musiq']:.1f} & {rr['runtime_s']:.2f} \\\\")
         if mx is not None and g in mx.index:
             mr = mx.loc[g]
-            lines.append(f"{g} & \\textbf{{\\textsc{{MAIR++-Max v3}} (ours, \\$0)}} & \\textbf{{{mr['rest_psnr']:.2f}}} & \\textbf{{{mr['rest_ssim']:.4f}}} & \\textbf{{{mr['rest_lpips']:.3f}}} & \\textbf{{{mr['rest_maniqa']:.3f}}} & \\textbf{{{mr['rest_clipiqa']:.3f}}} & \\textbf{{{mr['rest_musiq']:.1f}}} & \\textbf{{{mr['runtime_s']:.2f}}} \\\\")
+            lines.append(f"{g} & \\textbf{{\\textsc{{MAIR++-Max v3}} (ours, $n$=1440, \\$0)}} & \\textbf{{{mr['rest_psnr']:.2f}}} & \\textbf{{{mr['rest_ssim']:.4f}}} & \\textbf{{{mr['rest_lpips']:.3f}}} & \\textbf{{{mr['rest_maniqa']:.3f}}} & \\textbf{{{mr['rest_clipiqa']:.3f}}} & \\textbf{{{mr['rest_musiq']:.1f}}} & \\textbf{{{mr['runtime_s']:.2f}}} \\\\")
         if g != "C":
             lines.append(r"\midrule")
     lines += [r"\bottomrule", r"\end{tabular}", r"\end{table*}"]
