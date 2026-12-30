@@ -1,0 +1,1025 @@
+\documentclass[11pt,a4paper]{article}
+
+% ─────────────────────────────────────────────────────────────────────────
+% MAIR++ Journal Manuscript (Overleaf-Ready, Self-Contained)
+% Compile with: pdfLaTeX (all figures included in figures/)
+% ─────────────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}            % Classic serif Times look matching reference PDF
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\setstretch{1.10}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  citecolor=teal!65!black,
+  urlcolor=blue!65!black
+}
+
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{1.5em}
+
+% Clean author/affiliation styling matching reference manuscript
+\begin{document}
+
+% ─────────────────────────────────────────────────────────────────────────
+% TITLE PAGE
+% ─────────────────────────────────────────────────────────────────────────
+\begin{center}
+  {\LARGE\bfseries MAIR++: A Zero-LLM Agentic Framework for Multi-Degradation\\[4pt]
+  Image Restoration with Physics-Guided Routing, Adaptive Frequency\\[4pt]
+  Dehazing, and Consensus Quality Gating\par}
+
+  \vspace{16pt}
+  {\large
+  Rejiram R\textsuperscript{a,*},
+  Ameer P M\textsuperscript{b},
+  Aswin S\textsuperscript{c},
+  Ebin Soyan\textsuperscript{d},
+  Deepak S\textsuperscript{e}\par}
+
+  \vspace{10pt}
+  {\footnotesize\itshape
+  \textsuperscript{a} Electronics \& Communication Engineering, NIT Calicut, Calicut 673601, Kerala, India;
+  \normalfont\texttt{rejiram\_p220010ec@nitc.ac.in}\\
+  \textsuperscript{b}\itshape Electronics \& Communication Engineering, NIT Calicut, Calicut 673601, Kerala, India;
+  \normalfont\texttt{ameer@nitc.ac.in}\\
+  \textsuperscript{c}\itshape Electronics \& Computer Engineering, Saintgits College of Engineering, Kottayam, Pin -- 686532, Kerala, India;
+  \normalfont\texttt{aswins.es2327@saintgits.org}\\
+  \textsuperscript{d}\itshape Electronics \& Computer Engineering, Saintgits College of Engineering, Kottayam, Pin -- 686532, Kerala, India;
+  \normalfont\texttt{ebinst.es2327@saintgits.org}\\
+  \textsuperscript{e}\itshape Electronics \& Communication Engineering, GEC Thrissur (affiliated to APJ Abdul Kalam Technological University), Thrissur 680009, Kerala, India;
+  \normalfont\texttt{deepaksivadas@gectcr.ac.in}\par}
+\end{center}
+
+\begingroup
+\renewcommand\thefootnote{*}
+\footnotetext{Corresponding author: \texttt{rejiram\_p220010ec@nitc.ac.in}}
+\endgroup
+
+\vspace{10pt}
+\noindent\rule{\textwidth}{0.6pt}
+
+\begin{abstract}
+\noindent Image restoration in real-world scenarios remains challenging due to the simultaneous presence of multiple interacting and unknown degradations, including atmospheric haze, surgical smoke, rain streaks, low illumination, optical blur, sensor noise, low resolution, and lossy compression artifacts. Recent multi-agent image restoration (IR) frameworks such as AgenticIR and MAIR address compound degradations by reversing physical degradation causality via cloud-hosted Large Language Models (LLMs) and vision-language models (VLMs). While conceptually compelling, LLM-orchestrated restoration imposes high inference latency (35--63\,s/image), recurring token costs, non-deterministic planning, and data-privacy barriers incompatible with sensitive clinical environments such as laparoscopic surgery. This paper presents \textbf{MAIR++}, a zero-LLM, \$0-API-cost, fully offline, dual-profile multi-agent restoration framework engineered for both CPU-only edge systems (\textsc{MAIR++-Edge}) and single consumer 6\,GB GPUs (\textsc{MAIR++-Full}). Built on the reverse-causal Three-Stage Framework (\textit{Compression $\rightarrow$ Imaging $\rightarrow$ Scene}), MAIR++ replaces cloud LLM perception with either a corrected, training-free 7-signal classical estimator array (Edge; blur 96.3\%, noise 95.0\%, haze 100.0\%, low-light 72.2\%) or a lightweight \texttt{MobileNetV3-Small} + 6 physics-hint multi-label router (Full; \textbf{0.9100 Macro-F1}, $\sim$10\,ms/image, zero test leakage), guarded by resolution and luminance physics priors. The framework integrates 17 contributions (\textbf{C1--C17}), including CaseStore case-based reasoning (CBR), monotone iterative inter-stage re-detection, Spatial Integrity Guards, blind frequency-domain Wiener deconvolution, \textbf{Adaptive FDiff + sky-safe Dark Channel Prior (DCP) fusion} for atmospheric haze and surgical smoke (\textbf{+6.18 / +6.21\,dB} on \textsc{RESIDE} Indoor/Outdoor in $\sim$0.4\,s on CPU), \textbf{bias-free no-reference consensus quality gating} with deterministic rollback (Wilcoxon $p=0.0011$ vs.\ legacy degraded-reference gating; $p=0.0099$ vs.\ disabling rollback), blur-type-aware super-resolution (\textsc{SR $\rightarrow$ deblur} ordering), and zero-LLM dual-expert arbitration for haze and low-light stages. Evaluated across \textbf{all 1,440 official MiO100 test images}, \textsc{MAIR++-Max v3} achieves \textbf{20.44\,dB / 0.6459 SSIM} weighted overall ($+1.84$\,dB / $+0.1206$ SSIM over degraded inputs; LPIPS 0.376, MANIQA 0.293, CLIP-IQA 0.408, MUSIQ 53.0), \textbf{surpassing AgenticIR} (20.29\,dB, $+0.15$\,dB) and matching \textbf{Original MAIR} (20.55\,dB / 0.6470 SSIM) within $-0.11$\,dB / $-0.0011$ SSIM---while \textbf{outperforming Original MAIR on Group~B} ($n=400$: \textbf{21.18\,dB / 0.7148 SSIM}, $+0.26$\,dB / $+0.0144$ SSIM) and \textbf{Group~C SSIM} ($n=400$: \textbf{0.5550} vs.\ 0.5544). On a stratified MiO100 subset ($n=320$), \textsc{MAIR++-Max v3} reaches 20.70\,dB / 0.6512 SSIM (16/16 positive combinations), and \textsc{MAIR++-Router v2} surpasses standalone CVPR'25/NeurIPS'25 all-in-one models (\textbf{MoCE-IR}, \textbf{BioIR5D}) by \textbf{+1.01 to +1.62\,dB} across all three groups. Clean deterministic denoising reaches \textbf{+7.42 to +8.93\,dB} (LPIPS 0.090--0.106), and real \textsc{DeSmoke-LAP} clinical frames show consistent NR-IQA gains. All code, reproduction scripts, and verified per-image CSV/JSON artifacts are publicly available.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Image Restoration, Multi-Agent Systems, Zero-LLM Routing, Adaptive Frequency Dehazing, Dark Channel Prior, Wiener Deconvolution, Case-Based Reasoning, Consensus Quality Gating, Three-Stage Framework.
+
+\vspace{4pt}
+\noindent\rule{\textwidth}{0.6pt}
+
+% ─────────────────────────────────────────────────────────────────────────
+% SECTION 1: INTRODUCTION
+% ─────────────────────────────────────────────────────────────────────────
+\section{Introduction}
+In unconstrained environments, the acquisition of digital images is almost invariably subject to cascading, interacting degradations. Consider a night-time foggy photograph captured on a handheld camera or an intraoperative frame acquired during laparoscopic surgery: atmospheric scattering or electrocautery smoke obscures scene radiance; low illumination induces photon-shot and readout sensor noise; extended exposure introduces camera-shake motion blur or optical defocus; downsampling reduces spatial fidelity; and lossy image signal processor (ISP) compression (e.g., JPEG) introduces rigid $8\times8$ block quantization artifacts.
+
+Traditional image restoration literature has predominantly tackled these corruptions in isolation. Specialized deep networks such as DnCNN~\cite{zhang2017dncnn}, FFDNet~\cite{zhang2018ffdnet}, MPRNet~\cite{zamir2021mprnet}, NAFNet~\cite{chen2022nafnet}, SwinIR~\cite{liang2021swinir}, Restormer~\cite{zamir2022restormer}, FBCNN~\cite{jiang2021fbcnn}, and Retinexformer~\cite{cai2023retinexformer} achieve remarkable accuracy on their designated single-task benchmarks. Yet when applied sequentially out of order to compound real-world inputs, early errors amplify dramatically through downstream inverse operators (e.g., sharpening JPEG blocks or deblurring severe sensor noise).
+
+Recent agentic frameworks---most notably \textbf{AgenticIR}~\cite{zhu2025agenticir} and \textbf{MAIR}~\cite{jiang2026mair}---reformulated mixed-degradation restoration as a dynamic multi-step planning problem. Crucially, Jiang et al.~\cite{jiang2026mair} formalized the \textbf{Three-Stage Framework (TSF)}, observing that forward real-world degradations follow physical causality (\textit{Scene $\rightarrow$ Imaging $\rightarrow$ Compression}), and therefore optimal restoration should reverse that order (\textit{Compression $\rightarrow$ Imaging $\rightarrow$ Scene}).
+
+\subsection{Limitations of Cloud LLM-Based Agentic Restoration}
+Although Original MAIR~\cite{jiang2026mair} and AgenticIR~\cite{zhu2025agenticir} validate dynamic multi-agent orchestration, delegating perception, scheduling, and visual reflection to cloud-hosted LLMs/VLMs introduces five critical barriers to practical, scientific, and clinical deployment:
+\begin{enumerate}
+  \item \textbf{High Latency and Recurring API Cost:} AgenticIR incurs an average runtime of 63.04\,s/image (requiring $\sim$5.15 LLM calls per image), while Original MAIR requires 35.42\,s/image ($\sim$883 LLM tokens/image). These overheads preclude low-cost, high-throughput, or real-time restoration.
+  \item \textbf{Privacy and Offline Clinical Constraints:} Transmitting raw imagery to external third-party cloud APIs violates patient privacy and air-gapped deployment mandates in medical applications such as laparoscopic surgical smoke removal~\cite{rejiram2026desmoke}.
+  \item \textbf{Non-Deterministic Planning:} Prompt-driven LLM planners exhibit stochastic routing variance across identical inputs and software revisions, complicating scientific reproducibility and safety certification.
+  \item \textbf{Lack of Deterministic Safety Guarantees:} Prompt-based visual ``reflection'' offers no mathematically bounded rollback criterion to prevent out-of-distribution artifact hallucination, luminance collapse, or degraded-reference bias.
+  \item \textbf{Persistent Amnesia, Heavy Hardware, and Missing Smoke/Haze Fusion:} Existing frameworks lack lightweight persistent case-based memory, target workstation-class GPUs (24\,GB+ VRAM), and omit fast physics-based atmospheric/laparoscopic smoke fusion experts.
+\end{enumerate}
+
+Table~\ref{tab:arch_evolution} summarizes the architectural evolution from AgenticIR and Original MAIR to our dual-profile \textbf{MAIR++} system.
+
+\begin{table}[H]
+\centering
+\caption{Architectural evolution comparing LLM-based agentic baselines against the proposed dual-profile \textsc{MAIR++} framework.}
+\label{tab:arch_evolution}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Feature} & \textbf{AgenticIR~\cite{zhu2025agenticir}} & \textbf{Original MAIR~\cite{jiang2026mair}} & \textbf{\textsc{MAIR++-Edge}} & \textbf{\textsc{MAIR++-Full} (Max v3)} \\
+\midrule
+Perception / Routing & Cloud LLM & Cloud LLM & 7-signal physics & MobileNetV3 + 6 hints \\
+LLM API Cost & Paid (5.15 calls) & Paid ($\sim$883 tok/img) & \textbf{\$0} & \textbf{\$0} \\
+Offline / Clinical Privacy & $\times$ & $\times$ & \textbf{\checkmark} & \textbf{\checkmark} \\
+Deterministic Planning & $\times$ & $\times$ & \textbf{\checkmark} & \textbf{\checkmark} \\
+Quality Safety Gate & VLM reflect & VLM reflect & NR-IQA rollback & Consensus NR-IQA + drift \\
+Persistent Memory & $\times$ & $\times$ & CaseStore CBR & CaseStore CBR \\
+Haze / Smoke Fusion & $\times$ & $\times$ & DCP / FDiff+DCP & FDiff+DCP $\leftrightarrow$ MoCE-CDD11 \\
+Hardware Target & Workstation GPU & Workstation GPU & CPU-only & Single 6\,GB Laptop GPU \\
+MiO100 Latency / Image & 63.04\,s & 35.42\,s & \textbf{2.78\,s} & 26.29\,s (median) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Implementation Details and System Requirements}
+To ensure strict reproducibility and accessible deployment without cloud dependencies or datacenter hardware, MAIR++ is implemented as a modular Python framework supporting two unified execution profiles: \textsc{MAIR++-Edge} (strictly CPU-only with zero required pretrained weights) and \textsc{MAIR++-Full} (GPU-accelerated deep experts with Hann-window tiled inference fitting comfortably inside 6\,GB VRAM). Table~\ref{tab:sys_req} details the exact hardware and software environment used for all experiments reported in this study.
+
+\begin{table}[H]
+\centering
+\caption{Verified hardware and software evaluation environment.}
+\label{tab:sys_req}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Component} & \textbf{Specification} \\
+\midrule
+Processor (CPU) & AMD Ryzen 5 7640HS (6 cores / 12 threads; Edge profile: CPU-only) \\
+System Memory (RAM) & 15.2\,GB DDR5 \\
+Accelerator (Full Profile) & NVIDIA GeForce RTX 3050 Laptop GPU (6\,GB VRAM, CUDA enabled) \\
+Python / Core Stack & Python 3.13, PyTorch (CUDA), OpenCV 4.13, NumPy, SciPy, Pandas \\
+Perceptual / Router Stack & \texttt{timm}, \texttt{pyiqa} (pinned local cache), \texttt{scikit-image}, \texttt{einops} \\
+Evaluation Metrics & PSNR$\uparrow$, SSIM$\uparrow$, LPIPS$\downarrow$, DISTS$\downarrow$, NIQE$\downarrow$, BRISQUE$\downarrow$, MANIQA$\uparrow$, MUSIQ$\uparrow$, CLIP-IQA$\uparrow$ \\
+External LLM / API Cost & \textbf{\$0} (0 tokens; 100\% offline local execution) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Proposed Method and Contributions (\textbf{C1--C17})}
+MAIR++ preserves the core reverse-causal multi-agent philosophy of MAIR~\cite{jiang2026mair} while completely redesigning perception, scheduling, memory, quality gating, and physics-based dehazing for deterministic, offline, consumer-grade execution. In total, this work delivers \textbf{17 framework-level contributions}---comprising 13 foundational algorithmic/engineering components (\textbf{C1--C13}) and 4 major Phase~2--3 advances (\textbf{C14--C17})---classified in Table~\ref{tab:contributions}.
+
+\begin{table}[H]
+\centering
+\caption{Complete taxonomy of the 17 contributions integrated in \textsc{MAIR++} (\textbf{C1--C17}).}
+\label{tab:contributions}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{ID} & \textbf{Contribution Name} & \textbf{Primary Module(s) \& Functional Role} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Foundational Algorithmic \& Engineering Contributions (C1--C13)}} \\
+\textbf{C1} & DCP Dehazing Expert & \texttt{experts/dehaze\_expert.py}: Physics-based atmospheric haze removal \\
+\textbf{C2} & Iterative Re-Detection & \texttt{core/iterative\_context.py}: Post-stage re-detection with monotone guard \\
+\textbf{C3} & DCP Haze Signal & \texttt{core/dark\_channel\_prior.py}: Training-free dark-channel haze score \\
+\textbf{C4} & Quality Gate + Rollback & \texttt{core/quality\_gate.py}: Deterministic relative-ratio rollback safety net \\
+\textbf{C5} & Spatial Integrity Guard & \texttt{core/spatial\_integrity.py}: Validates and restores output geometry \\
+\textbf{C6} & LPIPS Perceptual Metric & \texttt{evaluation/quality\_evaluator.py}: Perceptual metric alongside PSNR/SSIM \\
+\textbf{C7} & Per-Stage Report Card & \texttt{utils/report\_generator.py}: Console + HTML explainability report \\
+\textbf{C8} & Calibrated Thresholds & \texttt{config/thresholds.json}: Data-driven stage activation boundaries \\
+\textbf{C9} & CaseStore CBR Memory & \texttt{memory/case\_store.py}: Cosine-similarity retrieval of historical wins \\
+\textbf{C10} & Confidence-Tiered Policy & \texttt{scheduler/confidence\_policy.py}: Top-1 vs.\ expanded candidate pool \\
+\textbf{C11} & Resolution-Aware Ranking & \texttt{scheduler/expert\_selector.py}: Budget-aware expert prioritization \\
+\textbf{C12} & Expert Voting Ensemble & \texttt{scheduler/voting\_scheduler.py}: Runs top-2 experts, keeps best score \\
+\textbf{C13} & Blind Wiener Deblur & \texttt{experts/wiener\_deblur\_expert.py}: Frequency-domain CPU motion deblur \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Phase 2--3 Publication-Level Advances (C14--C17)}} \\
+\textbf{C14} & Adaptive FDiff + DCP & \texttt{experts/adaptive\_fdiff\_expert.py}: Fourier veil + sky-safe DCP fusion \\
+\textbf{C15} & Consensus NR-IQA Gate & \texttt{evaluation/no\_ref\_metrics.py}: Bias-free 4-metric consensus rollback \\
+\textbf{C16} & Zero-LLM Neural Router & \texttt{core/learned\_router.py}: MobileNetV3 + 6 hints (8 classes, 0.9100 F1) \\
+\textbf{C17} & Dual-Profile + Arbitration & \texttt{scripts/run\_mairpp\_max\_v3.py}: Blur-aware SR + dual haze/low-light \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ─────────────────────────────────────────────────────────────────────────
+% SECTION 2: RELATED WORK
+% ─────────────────────────────────────────────────────────────────────────
+\section{Related Work}
+
+\subsection{Deep Single-Task and All-in-One Image Restoration}
+Deep neural architectures have established state-of-the-art accuracy on isolated restoration benchmarks. Residual CNN denoisers such as DnCNN~\cite{zhang2017dncnn} and noise-map-conditioned FFDNet~\cite{zhang2018ffdnet} demonstrated effective additive white Gaussian noise (AWGN) suppression, while U-Net encoder-decoder hierarchies~\cite{ronneberger2015unet} enabled multi-scale feature aggregation. For non-linear deblurring and deraining, MPRNet~\cite{zamir2021mprnet} introduced progressive multi-stage refinement, and NAFNet~\cite{chen2022nafnet} replaced costly nonlinear activations with simplified gating blocks. Transformer-based restoration models---notably SwinIR~\cite{liang2021swinir} (built on shifted-window attention~\cite{liu2021swin}) and Restormer~\cite{zamir2022restormer} (channel-wise transposed self-attention reducing $O(N^2)$ spatial complexity~\cite{dosovitskiy2021vit})---achieve leading results on super-resolution, JPEG artifact removal (complemented by flexible blind FBCNN~\cite{jiang2021fbcnn}), denoising, deraining, and deblurring. For low-light enhancement, Zero-DCE~\cite{li2020zerodce} learns curve adjustments without paired references, while Retinexformer~\cite{cai2023retinexformer} couples Retinex decomposition with illumination-guided Transformer attention.
+
+Recent \textit{all-in-one} networks attempt to unify multiple degradations inside a single model via dynamic routing or bio-inspired frequency modulation. For instance, \textbf{MoCE-IR} (CVPR 2025~\cite{zamfir2025moceir}) routes features across complexity-aware experts, and \textbf{BioIR} (NeurIPS 2025~\cite{cui2025bioir}) employs bio-inspired spectral conditioning. However, as demonstrated empirically in Section~\ref{sec:mio100}, monolithic all-in-one models generalize poorly to unseen compound degradation combinations outside their training mixture, where explicit reverse-causal multi-agent orchestration retains a decisive advantage.
+
+\subsection{Classical and Physics-Based Priors}
+Physics-grounded operators remain indispensable for zero-shot robustness, interpretability, and CPU-only clinical fallback. The Dark Channel Prior (DCP)~\cite{he2011dcp} exploits the empirical rarity of bright pixels in at least one color channel of haze-free natural patches to estimate scene transmission analytically, refined smoothly by Guided Image Filtering~\cite{he2013guided}. For linear motion blur, Wiener deconvolution~\cite{wiener1949extrapolation} provides the minimum mean-square error (MMSE) inverse filter in the frequency domain. In surgical imaging, recent GAN-based laparoscopic dehazing networks such as TSWaOA--CGAGANet~\cite{rejiram2026desmoke} achieve strong visual clarity on domain-specific training data; conversely, pairing adaptive Fourier veil diffusion with sky-safe DCP yields a fast, training-free, zero-shot dehazing/desmoking specialist that runs in $\sim$0.4\,s/image on commodity CPUs.
+
+\subsection{Agentic AI, Case-Based Reasoning, and Quality Metrics}
+Tool-using LLM paradigms such as ReAct~\cite{yao2023react} and Toolformer~\cite{schick2023toolformer} (reviewed in~\cite{wang2024agents}) motivated autonomous vision pipelines including AgenticIR~\cite{zhu2025agenticir} and MAIR~\cite{jiang2026mair}. While flexible, pure LLM orchestration incurs prohibitive latency and token costs. Classical Case-Based Reasoning (CBR)~\cite{aamodt1994cbr} offers a principled, deterministic alternative: encoding image degradations as compact fingerprints, retrieving similar past successes, and biasing routing in sub-millisecond time.
+
+Finally, reliable autonomous quality control requires complementary metrics. Full-reference metrics PSNR and SSIM~\cite{wang2004ssim} alongside perceptual deep-feature distances LPIPS~\cite{zhang2018lpips} and DISTS~\cite{ding2020dists} require clean ground truth during evaluation. During \textit{inference}, however, ground truth is unavailable; blind no-reference (NR-IQA) estimators---NIQE~\cite{mittal2013niqe}, MANIQA~\cite{yang2022maniqa}, MUSIQ~\cite{ke2021musiq}, and CLIP-IQA~\cite{wang2023clipiqa}---enable bias-free quality gating without referencing the corrupted input.
+
+% ─────────────────────────────────────────────────────────────────────────
+% SECTION 3: DEGRADATION PERCEPTION FORMULATIONS
+% ─────────────────────────────────────────────────────────────────────────
+\section{Degradation Perception Formulations}
+MAIR++ supports dual perception front-ends: a deterministic, training-free \textbf{7-signal classical estimator array} for CPU-only \textsc{Edge} deployment, and a lightweight \textbf{zero-LLM \texttt{MobileNetV3-Small} + 6 physics-hint multi-label router} for high-accuracy \textsc{Full} deployment. All equations below correspond exactly to the released repository code (\texttt{core/degradation\_detector.py} and \texttt{core/learned\_router.py}).
+
+\subsection{Optical Blur: Laplacian Variance}
+Let $G$ denote the grayscale intensity image of spatial size $H \times W$. Because optical blur acts as a low-pass filter attenuating high-frequency spatial derivatives, the blur confidence $s_{\mathrm{blur}} \in [0,1]$ is defined from the variance of the 2D Laplacian $\nabla^2 G$:
+\begin{equation}
+  s_{\mathrm{blur}} = \mathrm{clip}\!\left(1 - \frac{\mathrm{Var}(\nabla^2 G)}{400},\, 0,\, 1\right).
+\end{equation}
+Sharp natural images typically exhibit $\mathrm{Var}(\nabla^2 G) > 400$, yielding $s_{\mathrm{blur}} = 0$.
+
+\subsection{Sensor Noise: Immerkaer's $3\times3$ Laplacian Estimator}
+Earlier classical pipelines relied on a $5\times5$ median-filter residual, which frequently conflated sharp edges, JPEG block boundaries, and rain streaks with random sensor noise. In \textsc{MAIR++}, we replace this with Immerkaer's robust $3\times3$ zero-mean Laplacian kernel:
+\begin{equation}
+  K_{\mathrm{Imm}} = \begin{bmatrix} 1 & -2 & 1 \\ -2 & 4 & -2 \\ 1 & -2 & 1 \end{bmatrix}, \qquad
+  \hat{\sigma}_{\mathrm{Imm}} = \frac{\sqrt{\pi / 2}}{6(W-2)(H-2)} \sum_{x,y} \left|(G * K_{\mathrm{Imm}})(x,y)\right|.
+\end{equation}
+Because $K_{\mathrm{Imm}}$ cancels smooth regions and linear intensity gradients, clean, blurred, hazy, and low-light images yield $\hat{\sigma}_{\mathrm{Imm}} < 5.0$, while AWGN ($\sigma \in [15,30]$) cleanly produces $\hat{\sigma}_{\mathrm{Imm}} \in [13,22+]$:
+\begin{equation}
+  s_{\mathrm{noise}} = \mathrm{clip}\!\left(\frac{\hat{\sigma}_{\mathrm{Imm}} - 5.0}{15.0},\, 0,\, 1\right).
+\end{equation}
+
+\subsection{JPEG Compression: 2D Axis-Averaged Blocking Ratio}
+Lossy JPEG quantization truncates high-frequency DCT coefficients independently within rigid $8\times8$ blocks, generating periodic step discontinuities at pixel indices $c = 8n - 1$ ($n = 1, 2, \dots$). Rather than checking a single axis, we compute the mean boundary-to-global gradient ratio across \textit{both} horizontal and vertical axes:
+\begin{equation}
+  r(A) = \frac{\frac{1}{H \cdot |B|}\sum_{y}\sum_{c\in B} |A(y,c) - A(y,c+1)|}{\frac{1}{H(W-1)}\sum_{y}\sum_{x} |A(y,x+1) - A(y,x)| + \epsilon}, \qquad
+  \bar{r} = \tfrac{1}{2}\big(r(G) + r(G^\top)\big),
+\end{equation}
+where $B = \{7, 15, 23, \dots, W-2\}$ and $\epsilon = 10^{-6}$. Non-JPEG imagery clusters tightly around $\bar{r} \approx 0.99\text{--}1.02$, whereas heavy JPEG ($Q \le 20$) exceeds $1.5\text{--}2.1$. Thus:
+\begin{equation}
+  s_{\mathrm{jpeg}} = \mathrm{clip}\!\left(\frac{\bar{r} - 1.05}{1.0},\, 0,\, 1\right).
+\end{equation}
+
+\subsection{Atmospheric Haze: Dark Channel Prior Signal (C3)}
+Following He et al.~\cite{he2011dcp}, the local dark channel over a $15\times15$ window $\Omega(x)$ measures atmospheric scattering lift across RGB channels $I^c \in [0,1]$:
+\begin{equation}
+  J_{\mathrm{dark}}(x) = \min_{y \in \Omega(x)} \min_{c \in \{r,g,b\}} I^c(y), \qquad
+  s_{\mathrm{haze}} = \alpha_{\mathrm{tex}} \cdot \overline{J_{\mathrm{dark}}},
+\end{equation}
+where $\alpha_{\mathrm{tex}} = 0.5$ if $\mathrm{Var}(\nabla^2 G) > 500$ (suppressing bright textured or noisy false positives) and $\alpha_{\mathrm{tex}} = 1.0$ otherwise.
+
+\subsection{Rain Streaks: 4-Orientation Anisotropic Morphological Top-Hat}
+A critical defect discovered during our Phase~1 audit was that a single vertical ($1\times15$) top-hat filter mistakes isotropic AWGN for severe rain ($s_{\mathrm{rain}} = 1.0$), because high-frequency pixel noise elevates every spatial orientation equally. Combined with a legacy suppression rule (\texttt{if rain > 0.40: denoise = 0}), this caused 0.0\% noise recall on legacy evaluations.
+
+To eliminate this failure mode, we compute morphological top-hat responses across \textbf{four orientations} $\Theta = \{0^\circ, 90^\circ, +45^\circ, -45^\circ\}$ using $k=15$ linear structuring elements $S_\theta$:
+\begin{equation}
+  R_\theta = \mathrm{mean}\big(\mathrm{TopHat}_{S_\theta}(G)\big), \qquad
+  h_{\max} = \max_{\theta\in\Theta} R_\theta, \qquad
+  h_{\min} = \min_{\theta\in\Theta} R_\theta,
+\end{equation}
+and gate streak strength by \textbf{directional anisotropy}:
+\begin{equation}
+  a = \frac{h_{\max} - h_{\min}}{h_{\max} + 10^{-6}}, \qquad
+  s_{\mathrm{rain}} = \mathrm{clip}\!\left(\frac{h_{\max} - 6.0}{18.0},\, 0,\, 1\right) \cdot \mathrm{clip}\!\left(\frac{a - 0.12}{0.10},\, 0,\, 1\right).
+\end{equation}
+Isotropic AWGN exhibits $a \in [0.01, 0.11]$ and is cleanly gated to $s_{\mathrm{rain}} = 0$, while true directional rain streaks retain high confidence. Crucially, the destructive rule zeroing \texttt{denoise} under high \texttt{rain} is removed so compound \texttt{rain+noise} inputs are preserved.
+
+\subsection{Illumination, Resolution Heuristic, and Cross-Signal Calibration}
+Low-light confidence and pixel-count-driven super-resolution (SR) demand are computed as:
+\begin{equation}
+  s_{\mathrm{lowlight}} = \mathrm{clip}\!\left(1 - \frac{\mu_G}{80.0},\, 0,\, 1\right), \qquad
+  s_{\mathrm{sr}} = \begin{cases}
+    0, & WH > 200{,}000,\\[2pt]
+    \min\!\left(0.75,\, \max\!\left(0,\, 1 - \dfrac{WH}{200{,}000}\right)\right), & WH \le 200{,}000.
+  \end{cases}
+\end{equation}
+Mild cross-signal damping preserves multi-degradation combinations while filtering known confounding artifacts: if $s_{\mathrm{jpeg}} > 0.30$ or ($s_{\mathrm{noise}} > 0.70 \wedge s_{\mathrm{rain}} < 0.35$), $s_{\mathrm{rain}} \leftarrow 0.25\,s_{\mathrm{rain}}$; if $s_{\mathrm{haze}} > 0.35 \wedge s_{\mathrm{rain}} < 0.30$, $s_{\mathrm{rain}} \leftarrow 0.5\,s_{\mathrm{rain}}$; if $s_{\mathrm{lowlight}} > 0.40$ or $s_{\mathrm{haze}} > 0.45$, $s_{\mathrm{blur}} \leftarrow 0.5\,s_{\mathrm{blur}}$; and if $s_{\mathrm{noise}} > 0.60$ or $s_{\mathrm{blur}} > 0.60$, $s_{\mathrm{jpeg}} \leftarrow 0.5\,s_{\mathrm{jpeg}}$.
+
+\subsection{Zero-LLM Learned Multi-Label Router (C16, \textsc{Full} Profile)}
+Classical scalar estimators cannot reliably distinguish \texttt{motion\_blur} from \texttt{defocus\_blur}, nor separate subtle low-light scenes from dark textures. For \textsc{MAIR++-Full}, we therefore train a compact, zero-LLM multi-label neural router combining a \texttt{MobileNetV3-Small} visual backbone (256$\times$256 input) with \textbf{6 normalized classical physics hint features}. The network outputs 8 independent sigmoid probabilities simultaneously:
+\[
+  \mathbf{s} = \big[s_{\mathrm{jpeg}},\, s_{\mathrm{denoise}},\, s_{\mathrm{motion}},\, s_{\mathrm{defocus}},\, s_{\mathrm{sr}},\, s_{\mathrm{rain}},\, s_{\mathrm{haze}},\, s_{\mathrm{lowlight}}\big]^\top \in [0,1]^8.
+\]
+\textbf{Strict Zero-Leakage Training Protocol.} The router is trained for 12 epochs exclusively on disjoint clean corpora (255 train / 45 validation images) combined with the official MiO100 \texttt{train\_split} (160 images), ensuring \textbf{zero image overlap} with the 1,440-image MiO100 evaluation Groups~A, B, and~C. Total offline training time on a single RTX 3050 Laptop GPU was 25.5 minutes (4.2\,MB checkpoint); inference latency is $\sim$10\,ms/image.
+
+\textbf{Hard Physics Safety Guards.} Two deterministic priors override router probabilities to eliminate catastrophic failures:
+\begin{itemize}
+  \item \textbf{Resolution-Driven SR Guard:} If $WH < 160{,}000$\,px, enforce $s_{\mathrm{sr}} \ge 0.90$; if $WH > 250{,}000$\,px, enforce $s_{\mathrm{sr}} = 0.0$ (never miss $\frac{1}{4}$-resolution inputs or mistakenly upscale full-resolution images).
+  \item \textbf{Luminance Guard:} Inside the router, normal/moody scenes with mean luminance $\mu_Y \ge 78.0$ set $s_{\mathrm{lowlight}} = 0.0$ (tightened further to $\mu_Y \ge 75.0$ in \textsc{MAIR++-Max v3}), eliminating $-10$ to $-18$\,dB over-brightening regressions on well-lit inputs.
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────────────────
+% SECTION 4: THREE-STAGE SCHEDULING FRAMEWORK & QUALITY GATING
+% ─────────────────────────────────────────────────────────────────────────
+\section{The Three-Stage Scheduling Framework and Quality Gating}
+Figure~\ref{fig:architecture} illustrates the complete dual-profile MAIR++ pipeline, reversing physical degradation causality through three strictly ordered stages: \textbf{Stage~1 (Compression)} $\rightarrow$ \textbf{Stage~2 (Imaging)} $\rightarrow$ \textbf{Stage~3 (Scene)}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig1_architecture.pdf}
+\caption{\textbf{Overview of the Proposed Zero-LLM \textsc{MAIR++} Dual-Profile Architecture.} Perception runs locally via either 7 classical physics signals (\textsc{Edge}, $\sim$1\,ms) or \texttt{MobileNetV3-Small} + 6 physics hints (\textsc{Full}, $\sim$10\,ms). Active stages execute in reverse-causal order (\textit{Compression $\rightarrow$ Imaging $\rightarrow$ Scene}), guarded by Spatial Integrity (C5), Consensus NR-IQA Quality Gating with deterministic rollback (C4, C15), CaseStore CBR memory (C9), and monotone re-detection (C2, Edge mode).}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Algorithmic Flow}
+Algorithm~\ref{alg:mairpp} formalizes the exact per-image stage execution, dual-expert competition, drift guarding, and consensus rollback loop implemented in \textsc{MAIR++-Max v3}. Table~\ref{tab:thresholds} lists the calibrated per-class activation thresholds.
+
+\begin{algorithm}[H]
+\caption{\textsc{MAIR++-Max v3} Stage Execution, Dual-Expert Arbitration, and Consensus Quality Gating}
+\label{alg:mairpp}
+\small
+\begin{algorithmic}[1]
+\Require Degraded image $I_0$, calibrated thresholds $\boldsymbol{\tau}$, luminance cutoff $\mu_{\max}=75.0$, execution order $\mathcal{O}=(\text{jpeg},\text{denoise},\text{sr},\text{motion},\text{defocus},\text{rain},\text{haze},\text{lowlight})$
+\State $\mathbf{s} \gets \text{PredictDegradations}(I_0)$ \Comment{C16 learned router (Full) or 7-signal detector (Edge)}
+\State $I_{\mathrm{curr}} \gets I_0$; \quad $\mu_0 \gets \text{MeanLuma}(I_0)$; \quad $Q_{\mathrm{curr}} \gets \mathcal{Q}_{\mathrm{ens}}(I_0)$ \Comment{Cached consensus NR-IQA (Eq.~\ref{eq:consensus})}
+\State $\mathcal{T} \gets \{t \in \mathcal{O} \mid s_t \ge \tau_t \text{ and not } (t = \text{lowlight} \wedge \mu_0 \ge \mu_{\max})\}$
+\If{$\text{sr} \in \mathcal{T}$ \textbf{and} $\text{defocus} \in \mathcal{T}$} $\mathcal{T} \gets \mathcal{T} \setminus \{\text{defocus}\}$ \Comment{Avoid redundant post-SR deblur} \EndIf
+\For{task $t \in \mathcal{T}$}
+  \State $\mathcal{C} \gets \text{CandidateExperts}(t, \mathbf{s})$ \Comment{Blur-aware SR; dual Haze / Low-Light specialists}
+  \If{$t = \text{sr}$} set reference $I_{\mathrm{ref}} \gets \text{BicubicResize}(I_{\mathrm{curr}}, \text{shape}(\mathcal{C}[0]))$; $Q_{\mathrm{pre}} \gets \mathcal{Q}_{\mathrm{ens}}(I_{\mathrm{ref}})$; $\mu_{\mathrm{pre}} \gets \text{MeanLuma}(I_{\mathrm{ref}})$
+  \Else \; $Q_{\mathrm{pre}} \gets Q_{\mathrm{curr}}$; $\mu_{\mathrm{pre}} \gets \text{MeanLuma}(I_{\mathrm{curr}})$ \EndIf
+  \State Flat-deblur check: $f \gets \big(t \in \{\text{motion},\text{defocus}\} \wedge \mathrm{Var}(\nabla^2 G_{\mathrm{curr}}) < 25.0\big)$
+  \State $\rho \gets 0.99$ if $f$, else ($0.94$ if $t \in \{\text{haze},\text{lowlight}\}$, else $0.97$)
+  \State $k_{\min} \gets 3$ if $f$ else $2$; \quad $\delta_{\max} \gets \infty$ if $t \in \{\text{haze},\text{lowlight}\}$ else $10.0$
+  \State $I^*, Q^* \gets \text{None}$
+  \For{candidate $\hat{I} \in \mathcal{C}$}
+    \If{$|\text{MeanLuma}(\hat{I}) - \mu_{\mathrm{pre}}| > \delta_{\max}$} \textbf{continue} \Comment{Low-freq luminance drift cap} \EndIf
+    \State $Q_{\mathrm{post}} \gets \mathcal{Q}_{\mathrm{ens}}(\hat{I})$; \quad $r \gets Q_{\mathrm{post}} / \max(Q_{\mathrm{pre}}, 10^{-4})$
+    \If{$r \ge \rho$ \textbf{and} $\text{Agree}(Q_{\mathrm{pre}}, Q_{\mathrm{post}}, \varepsilon{=}{-}0.005) \ge k_{\min}$}
+      \If{$Q^* = \text{None}$ \textbf{or} $Q_{\mathrm{post}} > Q^*$} $I^* \gets \hat{I}$; $Q^* \gets Q_{\mathrm{post}}$ \EndIf
+    \EndIf
+  \EndFor
+  \If{$I^* \neq \text{None}$}
+    \State $I_{\mathrm{curr}} \gets \text{SpatialIntegrityGuard}(I^*, I_{\mathrm{curr}})$; \quad $Q_{\mathrm{curr}} \gets Q^*$ \Comment{Accept (C4, C5, C15)}
+    \State Update CaseStore $M$ (C9); re-detect $\mathbf{s}$ monotonically (Edge C2)
+  \Else
+    \State \textbf{Rollback:} retain $I_{\mathrm{curr}}$ unchanged \Comment{Deterministic safety net}
+  \EndIf
+\EndFor
+\State \Return $I_{\mathrm{curr}}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{table}[H]
+\centering
+\caption{Stage order, calibrated activation thresholds ($\boldsymbol{\tau}$), and gating parameters for \textsc{MAIR++-Max v3}.}
+\label{tab:thresholds}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Stage / Task} & \textbf{Threshold $\tau_t$} & \textbf{Gate Floor $\rho$} & \textbf{Min Agree $k_{\min}$} & \textbf{Drift Cap $|\Delta\mu_Y|$} \\
+\midrule
+Stage 1: \texttt{jpeg} & 0.45 & 0.97 & 2/4 & $\le 10$ \\
+Stage 2: \texttt{denoise} & 0.30 & 0.97 & 2/4 & $\le 10$ \\
+Stage 2: \texttt{sr} (blur-aware) & 0.45 & 0.97 & 2/4 & $\le 10$ \\
+Stage 2: \texttt{motion\_blur} & 0.40 & 0.97 (0.99 flat) & 2/4 (3/4 flat) & $\le 10$ \\
+Stage 2: \texttt{defocus\_blur} & 0.45 & 0.97 (0.99 flat) & 2/4 (3/4 flat) & $\le 10$ \\
+Stage 3: \texttt{rain} & 0.55 & 0.97 & 2/4 & $\le 10$ \\
+Stage 3: \texttt{haze} (dual) & 0.38 & 0.94 & 2/4 & None (scene veil) \\
+Stage 3: \texttt{lowlight} (dual, $\mu_Y < 75$) & 0.45 & 0.94 & 2/4 & None (exposure) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reverse-Causal Ordering and Blur-Type-Aware Super-Resolution}
+Within Stage~2 (\textit{Imaging}), task ordering critically governs compound-degradation error propagation. Upscaling low-resolution inputs \textit{before} deblurring (\textsc{SR $\rightarrow$ deblur}) prevents $4\times$ amplification of deconvolution ringing---an empirical swing exceeding $+5.19$\,dB on \texttt{defocus+LR}. Furthermore, when both \texttt{sr} and \texttt{defocus\_blur} co-occur, \textsc{SwinIR-M $\times$4} already removes residual defocus softness, making a subsequent full-resolution \texttt{restormer\_defocus\_deblur} pass redundant (and occasionally detrimental).
+
+Equally important is \textbf{blur-type-aware SR routing}: when \texttt{motion\_blur} dominates ($\ge s_{\mathrm{defocus}}$ and $\ge 0.25$), MAIR++ invokes bicubic-matched \textbf{Classical DF2K SwinIR-M $\times$4} ($+0.90$\,dB over Real-SR on \texttt{motion+LR}); otherwise it selects \textbf{Real-SR BSRGAN SwinIR-M $\times$4 PSNR} ($+0.92$\,dB on \texttt{defocus+LR}).
+
+\subsection{Memory-Augmented Planning via CaseStore CBR (C9)}
+In the configurable scheduler (\texttt{scheduler/scheduler.py}), the \texttt{CaseStore} module implements online Case-Based Reasoning (CBR)~\cite{aamodt1994cbr} to bias expert selection from historical successes. Given query fingerprint $\mathbf{f}_q \in [0,1]^7$ and $N$ stored cases $c_j = (\mathbf{f}_j, S_j, E_j, q_j)$ for stage $S_i$, cosine similarity retrieves relevant precedents:
+\begin{equation}
+  \mathrm{sim}(c_j) = \frac{\mathbf{f}_q \cdot \mathbf{f}_j}{\|\mathbf{f}_q\|_2 \, \|\mathbf{f}_j\|_2}, \qquad
+  \mathcal{K} = \big\{c_j \mid \mathrm{sim}(c_j) \ge 0.80\big\}.
+\end{equation}
+Each candidate expert $E$ receives a deterministic similarity bias $b_E = \max_{c_j \in \mathcal{K},\, E_j = E} \mathrm{sim}(c_j)$, added to the resolution-aware ranking score (C11): $\mathrm{score}_e = w_q q_e + w_s s_e - \lambda r_e + b_e$, where $q_e$ and $s_e$ denote metadata quality/speed ratings and $r_e$ penalizes slow deep networks under tight time budgets. Because $\mathbf{f}_q$ has fixed low dimension, lookup overhead is invariant to image resolution.
+
+\subsection{Iterative Inter-Stage Re-Detection (C2)}
+In multi-degradation pipelines using classical estimators (\textsc{Edge} profile), static pre-pipeline plans suffer from \textit{plan stagnation}: once Stage~1 removes JPEG blockiness, Stage~2 may over-smooth an already altered noise floor. Re-running \texttt{detect\_degradation()} after each accepted stage updates $\mathbf{s}$ dynamically. To prevent oscillatory false-positive triggering of previously absent degradations (e.g., dehazing elevating Laplacian noise estimates), we enforce a \textbf{monotone guard} restricting post-stage updates to attenuation/recalibration of active degradations rather than spawning spurious new stages.
+
+\subsection{Zero-LLM Dual-Expert Arbitration (C17)}
+Different natural scenes respond better to physics-based versus deep composite specialists. Rather than training a fragile meta-classifier or invoking an LLM, MAIR++ runs lightweight pairwise competition using the cached consensus NR-IQA score $\mathcal{Q}_{\mathrm{ens}}(\cdot)$:
+\begin{itemize}
+  \item \textbf{Stage 3 Haze:} Competes \texttt{Adaptive FDiff+DCP} ($\sim$0.5\,s CPU) against \texttt{MoCE-IR-S CDD11} (CVPR'25~\cite{zamfir2025moceir}, executed cleanly \textit{after} Stage~2 removes sensor noise).
+  \item \textbf{Stage 3 Low-Light:} Competes \texttt{Zero-DCE} ($\sim$0.2\,s GPU) against \texttt{Retinexformer-FiveK} ($\sim$0.1\,s GPU). Note that \texttt{NAFNet-GoPro-width64} was probed as a motion-deblur rival but decisively trailed \texttt{Restormer Motion Deblur} (19.13 vs.\ 25.26\,dB on \texttt{motion+jpeg}; 20.82 vs.\ 23.42\,dB on \texttt{motion+defocus+noise}) and was excluded.
+\end{itemize}
+
+\subsection{Consensus NR-IQA Quality Gate (C4, C15) and Spatial Integrity Guard (C5)}
+Standard full-reference gating compares candidate output $\hat{I}$ against the \textit{degraded input} $I_0$, creating severe \textbf{degraded-reference bias} that rewards identity/no-op filters over genuine restoration (verified experimentally in Section~\ref{sec:ablations}, $p=0.0011$). We replace this with a normalized, 4-metric \textbf{no-reference consensus score}:
+\begin{equation}
+\label{eq:consensus}
+  \mathcal{Q}_{\mathrm{ens}}(x) =
+  0.35\,\mathrm{MANIQA}(x) +
+  0.35\,\frac{\mathrm{MUSIQ}(x)}{100} +
+  0.15\,\mathrm{CLIP\text{-}IQA}(x) +
+  0.15\,\mathrm{clip}\!\left(1 - \frac{\mathrm{NIQE}(x)}{15},\, 0,\, 1\right).
+\end{equation}
+Single NR-IQA metrics can occasionally be ``reward-hacked'' by over-sharpening halos or contrast clipping. Therefore, acceptance requires \textbf{both}: (i) relative quality preservation $Q_{\mathrm{post}} / \max(Q_{\mathrm{pre}}, 10^{-4}) \ge \rho$ (generalizing Eq.~12 of our base Quality Gate~\texttt{core/quality\_gate.py}, default $\rho=0.97$), and (ii) \textbf{multi-metric consensus} across at least $k_{\min}$ of the 4 metrics (each allowing tolerance $\varepsilon = -0.005$), alongside a luminance drift cap $|\Delta\mu_Y| \le 10$ for non-scene tasks and a stricter flat-image deblur guard ($\mathrm{Var}(\nabla^2 G) < 25 \Rightarrow \rho=0.99, k_{\min}=3$). Finally, \textbf{Spatial Integrity Guard (C5)} verifies that output dimensions match expected stage geometry and safely fixes off-by-one padding mismatches before downstream stages execute.
+
+% ─────────────────────────────────────────────────────────────────────────
+% SECTION 5: EXPERT ARCHITECTURE
+% ─────────────────────────────────────────────────────────────────────────
+\section{Expert Architecture}
+
+\subsection{Dual-Profile Expert Registry}
+Table~\ref{tab:experts} lists every restoration expert orchestrated across \textsc{MAIR++-Edge} and \textsc{MAIR++-Full}. All deep GPU experts execute via in-process, CUDA-cached, Hann-window-tiled runners to prevent out-of-memory errors on 6\,GB consumer GPUs while eliminating subprocess model-reload overhead.
+
+\begin{table}[H]
+\centering
+\caption{Complete dual-profile expert registry across \textsc{MAIR++-Edge} (CPU-only) and \textsc{MAIR++-Full} (6\,GB GPU).}
+\label{tab:experts}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Stage / Task} & \textbf{Expert Key} & \textbf{Profile} & \textbf{Weights Required} & \textbf{Role} \\
+\midrule
+S1: JPEG & \texttt{opencv\_fast\_jpeg} & Edge & None (NLM) & Fast CPU fallback \\
+S1: JPEG & \texttt{swinir\_jpeg}~\cite{liang2021swinir} & Full & SwinIR-M JPEG-CAR & High-fidelity deblocking \\
+S1: JPEG & \texttt{fbcnn\_jpeg}~\cite{jiang2021fbcnn} & Full & \texttt{fbcnn\_color.pth} & Primary blind JPEG removal \\
+\midrule
+S2: Denoise & \texttt{nafnet\_lite\_denoise}~\cite{chen2022nafnet} & Edge & None (CPU) & Lightweight CPU denoiser \\
+S2: Denoise & \texttt{restormer\_denoise}~\cite{zamir2022restormer} & Full & Blind color denoise & Primary GPU denoiser \\
+S2: SR & \texttt{swinir\_real\_sr\_psnr}~\cite{liang2021swinir} & Full & BSRGAN $\times$4 PSNR & Defocus / general LR \\
+S2: SR & \texttt{swinir\_classical\_sr}~\cite{liang2021swinir} & Full & DF2K $\times$4 & Motion+LR matched SR \\
+S2: Motion Deblur & \texttt{wiener\_deblur} \textbf{(C13)} & Edge & None (FFT) & Blind CPU deconvolution \\
+S2: Motion Deblur & \texttt{restormer\_motion\_deblur}~\cite{zamir2022restormer} & Full & \texttt{motion\_deblurring.pth} & Primary motion deblur \\
+S2: Defocus Deblur & \texttt{restormer\_defocus\_deblur}~\cite{zamir2022restormer} & Full & Single-img defocus & Primary defocus deblur \\
+\midrule
+S3: Rain & \texttt{freq\_derain} & Edge & None (CPU) & Morphological/FFT derain \\
+S3: Rain & \texttt{restormer\_derain}~\cite{zamir2022restormer} & Full & \texttt{deraining.pth} & Primary rain removal \\
+S3: Haze / Smoke & \texttt{dcp\_dehaze} \textbf{(C1)} & Edge & None (DCP) & Classical atmospheric prior \\
+S3: Haze / Smoke & \texttt{adaptive\_fdiff\_dcp} \textbf{(C14)} & Both & None (FFT+DCP) & Sky-safe haze/smoke fusion \\
+S3: Haze / Smoke & \texttt{moce\_ir\_cdd11}~\cite{zamfir2025moceir} & Full & \texttt{MoCE\_IR\_S\_CDD11.ckpt} & Composite haze rival \\
+S3: Low-Light & \texttt{clahe\_lowlight} & Edge & None (CPU) & Contrast/gamma fallback \\
+S3: Low-Light & \texttt{zerodce\_nn}~\cite{li2020zerodce} & Full & \texttt{zerodce\_epoch99.pth} & Exposure-curve CNN rival \\
+S3: Low-Light & \texttt{retinexformer\_fivek}~\cite{cai2023retinexformer} & Full & \texttt{FiveK.pth} & Transformer low-light rival \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{C1 \& C14: Adaptive FDiff + Sky-Safe Dark Channel Prior Fusion}
+\textbf{Classical DCP Formulation (C1).} Under the physical atmospheric scattering model~\cite{he2011dcp}:
+\begin{equation}
+  \mathbf{I}(x) = \mathbf{J}(x)\,t(x) + \mathbf{A}\big(1 - t(x)\big),
+\end{equation}
+where $\mathbf{I}(x)$ is the observed hazy/smoky image, $\mathbf{J}(x)$ is the true scene radiance, $\mathbf{A}$ is the global atmospheric light vector (mean of top 0.1\% brightest pixels in $J_{\mathrm{dark}}$), and $t(x)$ is the medium transmission map. Estimating $t(x) = 1 - \omega \min_{y\in\Omega(x)} \min_c (I^c(y)/A^c)$, refining via Guided Image Filtering~\cite{he2013guided} (removing block halos), and inverting yields:
+\begin{equation}
+  \mathbf{J}(x) = \frac{\mathbf{I}(x) - \mathbf{A}}{\max\big(t(x),\, t_{\min}\big)} + \mathbf{A}.
+\end{equation}
+While effective indoors and in dense smoke, fixed $\omega=0.95, t_{\min}=0.1$ severely over-darkens bright outdoor sky regions (\textsc{RESIDE-Outdoor}: $-0.32$\,dB, $-0.1230$ SSIM).
+
+\textbf{Sky-Safe Adaptive DCP Branch.} Measuring the bright low-saturation sky/specular fraction $f_{\mathrm{sky}} = \mathrm{mean}\big((V > 190) \wedge (S < 55)\big)$ in HSV space adapts both parameters smoothly:
+\begin{equation}
+  \omega = \mathrm{clip}(0.95 - 0.35\,f_{\mathrm{sky}},\, 0.62,\, 0.92), \qquad
+  t_{\min} = \mathrm{clip}(0.12 + 0.22\,f_{\mathrm{sky}},\, 0.14,\, 0.34),
+\end{equation}
+with an extra floor $t(x) \leftarrow \max\big(t(x),\, 0.25 + 0.25\,V(x)/255\big)$ whenever $f_{\mathrm{sky}} > 0.15$.
+
+\textbf{Adaptive Frequency-Diffusion (FDiff) Branch.} To suppress smooth multiplicative smoke/haze veils without destroying tissue or albedo texture, we convert to CIELAB and decompose log-luminance $\log(L + \epsilon)$ ($\epsilon = 10^{-3}$) via 2D FFT using an adaptive Gaussian low-pass mask $H_{\mathrm{low}}(u,v) = \exp\!\big(-D^2(u,v)/(2 D_0^2)\big)$ whose cutoff scales inversely with haze density $\bar{d} = \overline{J_{\mathrm{dark}}}$:
+\begin{equation}
+  D_0 = \mathrm{clip}\!\big((0.08 - 0.04\,\min(\bar{d}, 1))\cdot \min(H,W),\, 6,\, 36\big).
+\end{equation}
+Reconstructing $L_{\mathrm{low}}$ and $L_{\mathrm{high}} = \log(L+\epsilon) - L_{\mathrm{low}}$, we attenuate low-frequency veil contrast ($\gamma_L$) and apply \textbf{noise-gated} high-frequency detail boosting ($\gamma_H$ using Immerkaer's $\hat{\sigma}_{\mathrm{Imm}}$ so AWGN is never amplified):
+\begin{align}
+  \gamma_L &= \mathrm{clip}(0.92 - 0.25\,\bar{d},\, 0.70,\, 0.94), &
+  \gamma_H &= 1 + (0.18 + 0.55\,\bar{d})\,\mathrm{clip}\!\left(1 - \frac{\hat{\sigma}_{\mathrm{Imm}}}{22},\, 0.15,\, 1.0\right), \\
+  L_{\mathrm{rec}} &= \exp\!\big(\gamma_L(L_{\mathrm{low}} - \overline{L_{\mathrm{low}}}) + \overline{L_{\mathrm{low}}} + \gamma_H L_{\mathrm{high}}\big) - \epsilon.
+\end{align}
+A safe 2nd--98th percentile contrast blend ($w_s = \mathrm{clip}(0.15 + 0.45\bar{d}, 0.15, 0.55)$) and gentle chroma saturation recovery ($g_c = \mathrm{clip}(1 + 0.22\bar{d}, 1.0, 1.18)$ applied to $a^*, b^*$ channels) restore scattered color fidelity.
+
+\textbf{Spatially Adaptive Fusion (C14).} Defining a smooth sky/specular glint guard $g_{\mathrm{sky}}(x) = \mathrm{clip}((V_n(x)-0.72)/0.22,\, 0,\, 1)\cdot \mathrm{clip}((0.35 - S_n(x))/0.25,\, 0,\, 1)$, the Gaussian-smoothed blending weight favors DCP inside dense veil and Adaptive FDiff in thin haze, bright skies, and specular surgical glints:
+\begin{equation}
+  \alpha_{\mathrm{DCP}}(x) = \mathcal{G}_{15\times15} \Big[\mathrm{clip}(0.35 + 0.65\,J_{\mathrm{dark}}(x),\, 0.30,\, 0.78)\cdot \big(1 - 0.65\,g_{\mathrm{sky}}(x)\big)\Big],
+\end{equation}
+\begin{equation}
+  \mathbf{J}_{\mathrm{fused}}(x) = \alpha_{\mathrm{DCP}}(x)\,\mathbf{J}_{\mathrm{DCP}}(x) + \big(1 - \alpha_{\mathrm{DCP}}(x)\big)\,\mathbf{J}_{\mathrm{FDiff}}(x).
+\end{equation}
+The entire fused operator executes in $\sim$0.37--0.42\,s/image on CPU with zero learned weights.
+
+\subsection{C13: Blind Frequency-Domain Wiener Deconvolution}
+For CPU-only \textsc{Edge} motion deblurring, the corrupted observation $\mathcal{I}(u,v) = \mathcal{J}(u,v)\mathcal{H}(u,v) + \mathcal{N}(u,v)$ is inverted blindly in the 2D FFT domain~\cite{wiener1949extrapolation}. From the centered log-magnitude spectrum $M(u,v) = \log(1 + |\mathcal{I}(u,v)|)$, radial line integrals are sampled over 36 angles ($5^\circ$ increments) up to radius $r_{\max} = \min(H,W)/6$ to determine the dominant motion angle $\theta^*$. Kernel length is estimated inversely from Laplacian sharpness as $L = \mathrm{clip}(\lfloor 200 / (\mathrm{Var}(\nabla^2 G)+1)\rfloor,\, 3,\, 25)$. Forming the linear PSF $\mathcal{H}(u,v)$, the MMSE Wiener filter is:
+\begin{equation}
+  G(u,v) = \frac{\mathcal{H}^*(u,v)}{|\mathcal{H}(u,v)|^2 + K}, \qquad
+  K = \mathrm{clip}\!\left(10\left(\frac{\sigma_{\mathrm{med}}}{255}\right)^2,\, 0.002,\, 0.05\right),
+\end{equation}
+where $\sigma_{\mathrm{med}}$ denotes the $5\times5$ median-residual noise estimate. Following inverse FFT, a mild sharpening kernel and a $0.75/0.25$ residual blend with the input suppress ringing artifacts without sacrificing structural recovery.
+
+% ─────────────────────────────────────────────────────────────────────────
+% SECTION 6: EXPERIMENTS AND EVALUATION
+% ─────────────────────────────────────────────────────────────────────────
+\section{Experiments and Evaluation}
+
+\subsection{Evaluation Protocol and Benchmark Datasets}
+All experiments execute zero-shot at batch size $B=1$, pinned deterministic seed (\texttt{seed=42}) for synthetic benchmarks, and strictly local model/metric caches (\texttt{TORCH\_HOME}, \texttt{HF\_HOME}, \texttt{PYIQA\_CACHE\_DIR}). Five benchmark suites are evaluated:
+\begin{enumerate}
+  \item \textbf{Official MiO100~\cite{zhu2025agenticir,jiang2026mair}:} \textbf{All 1,440 official test images} constructed from 100 clean HQ images across 16 mixed-degradation combinations---Group~A (8 two-deg combos $\times 80 = 640$), Group~B (4 two-deg combos $\times 100 = 400$), and Group~C (4 three-deg combos $\times 100 = 400$)---plus a disjoint 160-image \texttt{train\_split} used strictly for router training.
+  \item \textbf{Clean Deterministic Benchmarks (\texttt{seed=42}):} \texttt{BSD68\_s25/s30} ($n=68$), \texttt{Set14\_s25} ($n=14$), \texttt{Set14\_x2} ($n=14$), \texttt{Kodak24\_s25/q10/q20} ($n=24$), and \texttt{JPEG29\_proxy\_q10/q20} ($n=29$, deterministic JPEG compression proxy built to replace corrupted legacy \texttt{LIVE1\_subset} files verified to contain AWGN $\sigma=17.24$ rather than JPEG blocks).
+  \item \textbf{RESIDE Dehazing (Indoor \& Outdoor):} Paired atmospheric scattering benchmarks ($n=100$ each in the fusion ablation; $n=500$ each in baseline DCP profiling).
+  \item \textbf{DeSmoke-LAP Clinical Dataset~\cite{rejiram2026desmoke}:} 10 surgical cases (3,000 real unpaired smoky frames + 3,000 synthetically smoked paired frames generated via multi-octave Value Noise; plus $n=100$ real frames for the C14 fusion ablation and a 10\%--40\% smoke intensity sweep).
+  \item \textbf{Detector Accuracy Subsets:} 397 stratified images across \texttt{GoPro\_subset} ($n=54$), \texttt{BSD68\_subset} ($n=100$), legacy \texttt{LIVE1\_subset} ($n=35$), \texttt{LOL\_subset} ($n=54$), and \texttt{RESIDE\_subset} ($n=54$).
+\end{enumerate}
+
+\subsection{Official MiO100 Benchmark vs.\ Published SOTA}\label{sec:mio100}
+Table~\ref{tab:mio100_sota} presents our centerpiece comparison against published LLM-based agentic baselines (\textbf{AgenticIR}~\cite{zhu2025agenticir}, \textbf{Original MAIR}~\cite{jiang2026mair}) and locally executed standalone CVPR'25/NeurIPS'25 all-in-one neural models (\textbf{MoCE-IR-S CDD11}, \textbf{MoCE-IR AIO5}~\cite{zamfir2025moceir}, and \textbf{BioIR5D}~\cite{cui2025bioir}; $n=5$/combo, 80 images total). Figure~\ref{fig:mio100_bars} visualizes PSNR and SSIM across all groups.
+
+\begin{table}[H]
+\centering
+\caption{Official MiO100 comparison against LLM-based agentic baselines (AgenticIR, Original MAIR), standalone CVPR'25/NeurIPS'25 all-in-one models ($n=80$), and our zero-LLM \textsc{MAIR++} profiles (\$0 API cost). Bold marks \textsc{MAIR++-Max v3} on the full $n=1{,}440$ test set.}
+\label{tab:mio100_sota}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}clccccccc@{}}
+\toprule
+\textbf{Grp} & \textbf{Method} & \textbf{PSNR$\uparrow$} & \textbf{SSIM$\uparrow$} & \textbf{LPIPS$\downarrow$} & \textbf{MANIQA$\uparrow$} & \textbf{CLIP-IQA$\uparrow$} & \textbf{MUSIQ$\uparrow$} & \textbf{Time (s)} \\
+\midrule
+\multirow{8}{*}{A}
+ & AgenticIR (ICLR'25, LLM)~\cite{zhu2025agenticir} & 21.04 & 0.6818 & 0.315 & 0.307 & 0.447 & 56.9 & 63.04 \\
+ & Original MAIR (IJCV'26, LLM)~\cite{jiang2026mair} & 21.02 & 0.6715 & 0.296 & 0.333 & 0.475 & 59.2 & 35.42 \\
+ & MoCE-IR-S CDD11 (CVPR'25, $n$=40)~\cite{zamfir2025moceir} & 19.49 & 0.6019 & -- & -- & -- & -- & 3.46 \\
+ & MoCE-IR AIO5 (CVPR'25, $n$=40)~\cite{zamfir2025moceir} & 18.74 & 0.6185 & -- & -- & -- & -- & 4.49 \\
+ & BioIR5D (NeurIPS'25, $n$=40)~\cite{cui2025bioir} & 19.30 & 0.6152 & -- & -- & -- & -- & 8.86 \\
+ & \textsc{MAIR++-Edge} (CPU/light, $n$=160) & 18.63 & 0.5514 & 0.465 & 0.260 & 0.407 & 45.1 & 2.65 \\
+ & \textsc{MAIR++-Router v2} (\$0, 6\,GB, $n$=160) & 20.53 & 0.6598 & 0.337 & 0.314 & 0.462 & 56.9 & 6.32 \\
+ & \textbf{\textsc{MAIR++-Max v3} (full $n$=640, \$0)} & \textbf{20.77} & \textbf{0.6596} & \textbf{0.352} & \textbf{0.303} & \textbf{0.430} & \textbf{55.1} & \textbf{22.39\textsuperscript{$\dagger$}} \\
+\midrule
+\multirow{8}{*}{B}
+ & AgenticIR (ICLR'25, LLM)~\cite{zhu2025agenticir} & 20.55 & 0.7009 & 0.307 & 0.320 & 0.465 & 57.6 & 63.04 \\
+ & Original MAIR (IJCV'26, LLM)~\cite{jiang2026mair} & 20.92 & 0.7004 & 0.279 & 0.354 & 0.508 & 61.0 & 35.42 \\
+ & MoCE-IR-S CDD11 (CVPR'25, $n$=20)~\cite{zamfir2025moceir} & 16.20 & 0.5937 & -- & -- & -- & -- & 3.56 \\
+ & MoCE-IR AIO5 (CVPR'25, $n$=20)~\cite{zamfir2025moceir} & 20.13 & 0.7276 & -- & -- & -- & -- & 4.70 \\
+ & BioIR5D (NeurIPS'25, $n$=20)~\cite{cui2025bioir} & 20.50 & 0.7257 & -- & -- & -- & -- & 9.32 \\
+ & \textsc{MAIR++-Edge} (CPU/light, $n$=80) & 19.27 & 0.5617 & 0.472 & 0.253 & 0.386 & 47.8 & 3.86 \\
+ & \textsc{MAIR++-Router v2} (\$0, 6\,GB, $n$=80) & 20.86 & 0.7131 & 0.290 & 0.354 & 0.510 & 62.0 & 7.99 \\
+ & \textbf{\textsc{MAIR++-Max v3} (full $n$=400, \$0)} & \textbf{21.18} & \textbf{0.7148} & \textbf{0.310} & \textbf{0.323} & \textbf{0.451} & \textbf{56.9} & \textbf{23.10\textsuperscript{$\dagger$}} \\
+\midrule
+\multirow{8}{*}{C}
+ & AgenticIR (ICLR'25, LLM)~\cite{zhu2025agenticir} & 18.82 & 0.5474 & 0.449 & 0.270 & 0.395 & 48.7 & 63.04 \\
+ & Original MAIR (IJCV'26, LLM)~\cite{jiang2026mair} & 19.42 & 0.5544 & 0.414 & 0.280 & 0.424 & 51.4 & 35.42 \\
+ & MoCE-IR-S CDD11 (CVPR'25, $n$=20)~\cite{zamfir2025moceir} & 14.69 & 0.5062 & -- & -- & -- & -- & 3.57 \\
+ & MoCE-IR AIO5 (CVPR'25, $n$=20)~\cite{zamfir2025moceir} & 18.84 & 0.5904 & -- & -- & -- & -- & 4.68 \\
+ & BioIR5D (NeurIPS'25, $n$=20)~\cite{cui2025bioir} & 17.80 & 0.5763 & -- & -- & -- & -- & 9.33 \\
+ & \textsc{MAIR++-Edge} (CPU/light, $n$=80) & 17.19 & 0.4392 & 0.627 & 0.182 & 0.348 & 31.7 & 1.97 \\
+ & \textsc{MAIR++-Router v2} (\$0, 6\,GB, $n$=80) & 18.94 & 0.5455 & 0.470 & 0.260 & 0.372 & 49.9 & 11.30 \\
+ & \textbf{\textsc{MAIR++-Max v3} (full $n$=400, \$0)} & \textbf{19.17} & \textbf{0.5550} & \textbf{0.482} & \textbf{0.245} & \textbf{0.329} & \textbf{45.6} & \textbf{33.19\textsuperscript{$\dagger$}} \\
+\midrule
+\multirow{3}{*}{\textbf{All}}
+ & AgenticIR (weighted, 640/400/400) & 20.29 & 0.6498 & -- & -- & -- & -- & 63.04 \\
+ & Original MAIR (weighted, 640/400/400) & 20.55 & 0.6470 & -- & -- & -- & -- & 35.42 \\
+ & \textbf{\textsc{MAIR++-Max v3} (full $n$=1{,}440, \$0)} & \textbf{20.44} & \textbf{0.6459} & \textbf{0.376} & \textbf{0.293} & \textbf{0.408} & \textbf{53.0} & \textbf{26.29\textsuperscript{$\dagger$}} \\
+\bottomrule
+\multicolumn{9}{@{}l}{\footnotesize \textsuperscript{$\dagger$}Median runtime (means: A 23.16\,s, B 39.24\,s, C 33.38\,s, Overall 30.47\,s; Group~B mean reflects isolated OS sleep pause). Degraded input ($n$=1{,}440): 18.59\,dB / 0.5253 SSIM.}
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig3_mio100_comparison.pdf}
+\caption{Official MiO100 PSNR and SSIM comparison across Groups~A, B, C, and weighted overall ($n=1{,}440$). \textsc{MAIR++-Max v3} surpasses \textbf{AgenticIR} overall ($+0.15$\,dB) and beats \textbf{Original MAIR} on Group~B ($+0.26$\,dB / $+0.0144$ SSIM) and Group~C SSIM ($+0.0006$) at \$0 API cost.}
+\label{fig:mio100_bars}
+\end{figure}
+
+Key quantitative observations from Table~\ref{tab:mio100_sota}:
+\begin{itemize}
+  \item \textbf{Near-Parity with Paid LLM Orchestration:} Across all 1,440 official images, \textsc{MAIR++-Max v3} improves degraded inputs by \textbf{+1.84\,dB / +0.1206 SSIM}, \textbf{outperforms AgenticIR (+0.15\,dB)}, and matches \textbf{Original MAIR within $-0.11$\,dB / $-0.0011$ SSIM}---while executing fully offline on a single 6\,GB laptop GPU.
+  \item \textbf{Group~B \& C Milestones:} On Group~B ($n=400$), \textsc{MAIR++-Max v3} exceeds Original MAIR by \textbf{+0.26\,dB / +0.0144 SSIM} and AgenticIR by \textbf{+0.63\,dB}. On the hardest 3-degradation Group~C ($n=400$), it beats Original MAIR SSIM (\textbf{0.5550} vs.\ 0.5544) and outperforms AgenticIR by $+0.35$\,dB.
+  \item \textbf{Stratified $n=320$ Reference:} On the 20/combo stratified evaluation, \textsc{MAIR++-Max v3} attains \textbf{20.70\,dB / 0.6512 SSIM} ($+2.33$\,dB, 16/16 positive combinations), exceeding Original MAIR's weighted baseline (20.59\,dB / 0.6495 SSIM).
+  \item \textbf{Decisive Margin Over Standalone 2025 All-in-One SOTA:} On the exact paired 80-image comparison (5/combo), \textsc{MAIR++-Router v2} beats the best standalone CVPR'25/NeurIPS'25 model (\texttt{MoCE\_CDD11}, \texttt{MoCE\_AIO5}, \texttt{BioIR5D}) by \textbf{+1.62\,dB in Group~A} (21.11 vs.\ 19.49), \textbf{+1.45\,dB in Group~B} (21.94 vs.\ 20.50), and \textbf{+1.01\,dB in Group~C} (19.85 vs.\ 18.84), with SSIM gains of $+0.043$ to $+0.046$.
+\end{itemize}
+
+Table~\ref{tab:mio100_combo} and Figure~\ref{fig:mio100_combos} break down all 16 combinations across the full 1,440-image benchmark, showing 10/16 positive PSNR combinations (led by \texttt{rain+haze} at \textbf{+7.33\,dB} and \texttt{haze+noise} at \textbf{+6.18\,dB}) and \textbf{16/16 positive SSIM combinations} (ranging from $+0.0111$ to $+0.4062$!).
+
+\begin{table}[H]
+\centering
+\caption{Full per-combination official MiO100 results ($n=1{,}440$: 80/combo in Group~A, 100/combo in Groups~B and~C) for \textsc{MAIR++-Max v3}. All 16 combinations yield positive SSIM gains.}
+\label{tab:mio100_combo}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}clcccccccc@{}}
+\toprule
+\textbf{Grp} & \textbf{Degradation Combination} & \textbf{PSNR (D$\rightarrow$R)} & \textbf{$\Delta$PSNR} & \textbf{SSIM$\uparrow$} & \textbf{$\Delta$SSIM} & \textbf{LPIPS$\downarrow$} & \textbf{NIQE$\downarrow$} & \textbf{MANIQA$\uparrow$} & \textbf{MUSIQ$\uparrow$} \\
+\midrule
+A & \texttt{dark+noise} & 15.92$\rightarrow$18.40 & \textbf{+2.48} & 0.7099 & +0.2692 & 0.253 & 4.33 & 0.396 & 66.0 \\
+A & \texttt{defocus blur+haze} & 14.58$\rightarrow$19.16 & \textbf{+4.58} & 0.6800 & +0.1614 & 0.365 & 6.26 & 0.265 & 51.2 \\
+A & \texttt{defocus blur+jpeg artifact} & 24.36$\rightarrow$23.53 & $-$0.82 & 0.6623 & +0.0111 & 0.447 & 7.62 & 0.219 & 40.9 \\
+A & \texttt{motion blur+dark} & 14.81$\rightarrow$16.57 & \textbf{+1.76} & 0.4901 & +0.0128 & 0.321 & 5.21 & 0.249 & 57.3 \\
+A & \texttt{motion blur+low resolution} & 21.93$\rightarrow$21.75 & $-$0.19 & 0.6292 & +0.0298 & 0.387 & 7.19 & 0.249 & 47.6 \\
+A & \texttt{noise+jpeg artifact} & 25.09$\rightarrow$25.32 & +0.23 & 0.6629 & +0.0343 & 0.393 & 4.48 & 0.336 & 55.0 \\
+A & \texttt{rain+haze} & 13.24$\rightarrow$20.57 & \textbf{+7.33} & \textbf{0.8435} & +0.2540 & \textbf{0.170} & 4.16 & \textbf{0.414} & \textbf{68.2} \\
+A & \texttt{rain+low resolution} & 21.06$\rightarrow$20.85 & $-$0.21 & 0.5986 & +0.0323 & 0.480 & 7.41 & 0.298 & 54.3 \\
+\midrule
+B & \texttt{defocus blur+low resolution} & 24.25$\rightarrow$24.19 & $-$0.06 & 0.7112 & +0.0526 & 0.402 & 7.43 & 0.272 & 46.1 \\
+B & \texttt{haze+noise} & 14.29$\rightarrow$20.47 & \textbf{+6.18} & \textbf{0.7824} & \textbf{+0.4062} & \textbf{0.195} & \textbf{3.90} & 0.396 & 66.9 \\
+B & \texttt{motion blur+jpeg artifact} & 22.24$\rightarrow$21.77 & $-$0.47 & 0.6519 & +0.0146 & 0.366 & 6.60 & 0.214 & 46.7 \\
+B & \texttt{rain+dark} & 16.60$\rightarrow$18.28 & \textbf{+1.68} & 0.7137 & +0.1453 & 0.278 & 4.67 & \textbf{0.411} & \textbf{68.0} \\
+\midrule
+C & \texttt{dark+defocus blur+jpeg} & 15.62$\rightarrow$17.66 & \textbf{+2.04} & 0.5477 & +0.0604 & 0.494 & 7.56 & 0.210 & 40.8 \\
+C & \texttt{haze+motion blur+LR} & 14.09$\rightarrow$18.07 & \textbf{+3.98} & 0.5832 & +0.1111 & 0.415 & 6.98 & 0.258 & 48.9 \\
+C & \texttt{motion+defocus+noise} & 19.13$\rightarrow$20.24 & \textbf{+1.12} & 0.5106 & +0.2646 & 0.520 & 6.78 & 0.227 & 39.0 \\
+C & \texttt{rain+noise+low resolution} & 20.76$\rightarrow$20.70 & $-$0.06 & 0.5786 & +0.0379 & 0.499 & 7.47 & 0.285 & 53.8 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig4_mio100_combos.pdf}
+\caption{Diverging $\Delta$PSNR gains of \textsc{MAIR++-Max v3} across all 16 official MiO100 combinations ($n=1{,}440$). Ten combinations achieve positive PSNR gain (up to $+7.33$\,dB on \texttt{rain+haze}), while the six slight negative PSNR combinations (\texttt{defocus+JPEG} worst at $-0.82$\,dB) all achieve positive SSIM and LPIPS improvements.}
+\label{fig:mio100_combos}
+\end{figure}
+
+\textbf{Qualitative Visual Verification.} Figure~\ref{fig:mio100_qual} presents representative side-by-side restoration results across Groups~A, B, and~C (selected near the 88th percentile rather than extreme outliers), visually confirming simultaneous veil removal, rain streak eradication, denoising, deblurring, and low-light exposure recovery.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{fig2_mio100_qualitative.jpg}
+\caption{Qualitative multi-degradation restoration on the official MiO100 benchmark (\textit{Degraded Input} $\mid$ \textsc{MAIR++-Max v3} $\mid$ \textit{Ground Truth HQ}). Embedded captions show exact per-image PSNR (dB) and SSIM achieved autonomously at \$0 API cost.}
+\label{fig:mio100_qual}
+\end{figure}
+
+\textbf{Dual-Expert Arbitration Behavior.} Figure~\ref{fig:arbitration} analyzes all accepted expert invocations across the 1,440 MiO100 images (average 2.40 invocations/image). Every specialist wins a substantial share of real inputs: \texttt{Adaptive FDiff+DCP} wins 76.7\% (247) vs.\ \texttt{MoCE-IR CDD11} 23.3\% (75) on haze; \texttt{Zero-DCE} wins 63.8\% (166) vs.\ \texttt{Retinexformer-FiveK} 36.2\% (94) on low-light; and blur-aware SR balances \texttt{Real-SR PSNR} 56.5\% (239) vs.\ \texttt{Classical DF2K} 43.5\% (184).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig8_expert_arbitration.pdf}
+\caption{Observed expert utilization across all 1,440 official MiO100 test images: (a) empirical share selected by zero-LLM consensus NR-IQA arbitration and blur-aware SR routing; (b) total accepted invocations per expert across 1,440 images.}
+\label{fig:arbitration}
+\end{figure}
+
+\subsection{Clean Deterministic Academic Benchmarks: \textsc{Edge} vs.\ \textsc{Full}}
+Table~\ref{tab:clean_bench} compares \textsc{MAIR++-Edge} (CPU-only) and \textsc{MAIR++-Full} (6\,GB GPU) on deterministic single-degradation benchmarks (\texttt{seed=42}). Figure~\ref{fig:clean_smoke}a plots the denoising jump, and Figure~\ref{fig:clean_qual} provides visual confirmation across \texttt{BSD68}, \texttt{Set14}, and \texttt{Kodak24}. In \textsc{Full} mode, blind denoising achieves \textbf{+7.42 to +8.93\,dB} PSNR gain while slashing LPIPS from $0.43\text{--}0.58$ to \textbf{0.090--0.106}. On heavy JPEG ($Q=10,20$), both SSIM ($+0.0168$ to $+0.0274$) and LPIPS improve consistently despite mild PSNR trade-offs typical of perceptual blind deblocking.
+
+\begin{table}[H]
+\centering
+\caption{Clean deterministic single-degradation benchmarks (\texttt{seed=42}): \textsc{MAIR++-Edge} (CPU-only) vs.\ \textsc{MAIR++-Full} (6\,GB GPU).}
+\label{tab:clean_bench}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Subset} & \textbf{$n$} & \textbf{Base PSNR} & \textbf{Edge $\Delta$PSNR} & \textbf{Full PSNR} & \textbf{Full $\Delta$PSNR} & \textbf{Full SSIM} & \textbf{Full LPIPS$\downarrow$} \\
+\midrule
+\texttt{BSD68\_s25} & 68 & 23.95 & +1.12 & \textbf{31.36} & \textbf{+7.42} & 0.8966 & 0.090 \\
+\texttt{BSD68\_s30} & 68 & 22.43 & +1.85 & \textbf{30.38} & \textbf{+7.96} & 0.8761 & 0.106 \\
+\texttt{Set14\_s25} & 14 & 24.01 & +2.53 & \textbf{31.75} & \textbf{+7.74} & 0.8907 & 0.096 \\
+\texttt{Kodak24\_s25} & 24 & 23.88 & +3.37 & \textbf{32.81} & \textbf{+8.93} & 0.8994 & 0.102 \\
+\texttt{Kodak24\_q10} & 24 & 28.08 & $-$0.41 & 26.79 & $-$1.29 & 0.8017 & 0.279 \\
+\texttt{Kodak24\_q20} & 24 & 30.35 & $-$2.00 & 30.09 & $-$0.25 & 0.8715 & 0.182 \\
+\texttt{JPEG29\_proxy\_q10}\textsuperscript{*} & 29 & 27.60 & $-$0.70 & 26.78 & $-$0.81 & 0.8005 & 0.275 \\
+\texttt{JPEG29\_proxy\_q20}\textsuperscript{*} & 29 & 29.86 & $-$2.22 & 29.81 & $-$0.04 & 0.8700 & 0.175 \\
+\bottomrule
+\multicolumn{8}{@{}l}{\footnotesize \textsuperscript{*}Deterministic JPEG compression proxy replacing legacy \texttt{LIVE1\_subset} files verified to contain AWGN rather than JPEG.}
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig10_clean_denoise_qualitative.jpg}
+\caption{Qualitative denoising comparison on clean deterministic benchmarks (\texttt{seed=42}): \textit{Noisy Input ($\sigma=25$)} $\mid$ \textsc{MAIR++-Edge} (CPU NAFNet-Lite) $\mid$ \textsc{MAIR++-Full} (Restormer GPU) $\mid$ \textit{Ground Truth}.}
+\label{fig:clean_qual}
+\end{figure}
+
+\subsection{Atmospheric Haze and Medical Surgical Smoke Evaluation (\textsc{RESIDE} \& \textsc{DeSmoke-LAP})}
+Table~\ref{tab:fdiff} isolates our \textbf{Adaptive FDiff + sky-safe DCP fusion (C14)} across paired atmospheric haze (\textsc{RESIDE}, $n=100$ each) and unpaired real laparoscopic surgical smoke (\textsc{DeSmoke-LAP}, $n=100$). Visual comparisons are shown in Figure~\ref{fig:dehaze_qual}. Notably, classical DCP suffers catastrophic outdoor regression ($-0.32$\,dB, $-0.1230$ SSIM) due to bright sky over-darkening, whereas \textbf{Adaptive FDiff + DCP} achieves \textbf{+6.18\,dB / +0.0952 SSIM} indoors and \textbf{+6.21\,dB / +0.0930 SSIM} outdoors in $\sim$0.4\,s/image on CPU.
+
+\begin{table}[H]
+\centering
+\caption{Ablation of \textbf{Adaptive FDiff + sky-safe DCP fusion (C14)} on paired haze (\textsc{RESIDE}, $n=100$ each) and unpaired real surgical smoke (\textsc{DeSmoke-LAP}, $n=100$).}
+\label{tab:fdiff}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Dataset} & \textbf{Expert} & \textbf{PSNR (D$\rightarrow$R)} & \textbf{$\Delta$PSNR} & \textbf{$\Delta$SSIM} & \textbf{NIQE$\downarrow$} & \textbf{BRISQUE$\downarrow$} & \textbf{Time (s)} \\
+\midrule
+\textsc{RESIDE\_indoor} & DCP Only (C1) & 13.03$\rightarrow$17.45 & +4.42 & $-$0.0268 & -- & -- & 0.192 \\
+\textsc{RESIDE\_indoor} & Adaptive FDiff Only & 13.03$\rightarrow$14.93 & +1.89 & +0.0307 & -- & -- & 0.183 \\
+\textsc{RESIDE\_indoor} & \textbf{Adaptive FDiff + DCP (C14)} & \textbf{13.03$\rightarrow$19.21} & \textbf{+6.18} & \textbf{+0.0952} & -- & -- & 0.367 \\
+\midrule
+\textsc{RESIDE\_outdoor} & DCP Only (C1) & 15.94$\rightarrow$15.61 & $-$0.32 & $-$0.1230 & -- & -- & 0.201 \\
+\textsc{RESIDE\_outdoor} & Adaptive FDiff Only & 15.94$\rightarrow$18.49 & +2.56 & +0.0407 & -- & -- & 0.195 \\
+\textsc{RESIDE\_outdoor} & \textbf{Adaptive FDiff + DCP (C14)} & \textbf{15.94$\rightarrow$22.14} & \textbf{+6.21} & \textbf{+0.0930} & -- & -- & 0.423 \\
+\midrule
+\textsc{DeSmoke-LAP} & DCP Only (C1) & -- & -- & -- & \textbf{7.06$\rightarrow$4.66} & \textbf{43.33$\rightarrow$35.67} & 0.304 \\
+\textsc{DeSmoke-LAP} & Adaptive FDiff Only & -- & -- & -- & 7.06$\rightarrow$5.26 & 43.33$\rightarrow$36.25 & 0.195 \\
+\textsc{DeSmoke-LAP} & Adaptive FDiff + DCP (C14) & -- & -- & -- & 7.06$\rightarrow$5.39 & 43.33$\rightarrow$36.88 & 0.407 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig5_dehaze_desmoke_qualitative.jpg}
+\caption{Qualitative dehazing and clinical surgical smoke removal: top two rows show paired \textsc{RESIDE-Indoor} and \textsc{RESIDE-Outdoor} (exact PSNR/SSIM), where \textsc{Adaptive FDiff + DCP (C14)} prevents sky over-darkening and halo artifacts; bottom two rows show real unpaired \textsc{DeSmoke-LAP} frames (\texttt{TLH\_10}, \texttt{TLH\_12}) alongside $3\times$-amplified removed smoke veil maps.}
+\label{fig:dehaze_qual}
+\end{figure}
+
+On unpaired real \textsc{DeSmoke-LAP} frames ($n=100$), both DCP and fusion sharply lower NIQE and BRISQUE; DCP alone edges fusion slightly on unpaired natural-scene statistics (4.66 vs.\ 5.39 NIQE), reflecting an honest domain tradeoff between paired PSNR/color preservation and aggressive contrast stretch on tissue frames. Across the full 3,000-frame real \textsc{DeSmoke-LAP} evaluation (\texttt{results/desmoke\_lap\_eval.csv}), \textsc{MAIR++} reduced mean BRISQUE from 45.09 to 35.89 ($\downarrow 9.20$) at 0.20\,s/frame, while the paired synthetic \textsc{DeSmoke} evaluation (3,000 frames) raised PSNR from 11.64 to 17.59\,dB ($+5.96$\,dB). Table~\ref{tab:smoke_sweep} and Figure~\ref{fig:clean_smoke}b report the verified tracked smoke intensity sweep (10\%--40\%).
+
+\begin{table}[H]
+\centering
+\caption{Verified synthetic surgical smoke intensity sweep (\texttt{smoke\_sweep\_results.csv}, DCP restoration).}
+\label{tab:smoke_sweep}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+\textbf{Smoke Intensity} & \textbf{PSNR (dB)$\uparrow$} & \textbf{SSIM$\uparrow$} & \textbf{NIQE$\downarrow$} & \textbf{Edge Intensity} \\
+\midrule
+10\% & 21.11 & 0.8393 & 6.60 & 30.34 \\
+20\% & 16.58 & 0.7463 & 5.72 & 42.41 \\
+30\% & 17.15 & 0.7492 & 5.12 & 52.96 \\
+40\% & 17.77 & 0.7581 & 4.97 & 54.40 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig9_clean_and_smoke.pdf}
+\caption{(a) Clean deterministic AWGN denoising (\texttt{seed=42}) comparing noisy input, \textsc{MAIR++-Edge} (CPU), and \textsc{MAIR++-Full} (6\,GB GPU); (b) synthetic surgical smoke intensity sweep (10\%--40\%, dual-axis PSNR, NIQE, and SSIM$\times$10).}
+\label{fig:clean_smoke}
+\end{figure}
+
+\subsection{Perception Diagnostics: Classical Detector and Learned Router}
+Tables~\ref{tab:det_cm} and~\ref{tab:router_val}, plotted together in Figure~\ref{fig:perception}, evaluate both perception engines. Fixing the 4-orientation anisotropic rain-vs-noise detector raised noise recall from \textbf{0.0\% to 95.0\%}, achieving 96.3\% blur, 100.0\% haze, and 72.2\% low-light recall with zero training data. Crucially, legacy \texttt{LIVE1\_subset} files were verified to contain AWGN ($\sigma=17.24$) rather than JPEG compression---honestly reflected by 94.3\% \texttt{noise} detection. The learned \texttt{MobileNetV3-Small} + 6 physics-hint router achieves \textbf{0.9100 Macro-F1} across all 8 classes with zero test leakage.
+
+\begin{table}[H]
+\centering
+\caption{Fixed 4-orientation classical detector confusion matrix (\% per row, \texttt{detector\_confusion\_matrix\_pct.csv}).}
+\label{tab:det_cm}
+\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Dataset Class} & \textbf{Blur} & \textbf{Noise} & \textbf{JPEG} & \textbf{Low-Light} & \textbf{Haze} & \textbf{Rain} & \textbf{SR} \\
+\midrule
+\texttt{blur} (\texttt{GoPro\_subset}, $n$=54) & \textbf{96.3} & 0.0 & 0.0 & 0.0 & 1.9 & 1.9 & 0.0 \\
+\texttt{noise} (\texttt{BSD68\_subset}, $n$=100) & 0.0 & \textbf{95.0} & 0.0 & 0.0 & 0.0 & 5.0 & 0.0 \\
+\texttt{jpeg} (\texttt{LIVE1\_subset}\textsuperscript{*}, $n$=35) & 0.0 & \textbf{94.3} & 0.0 & 0.0 & 0.0 & 5.7 & 0.0 \\
+\texttt{lowlight} (\texttt{LOL\_subset}, $n$=54) & 0.0 & 0.0 & 0.0 & \textbf{72.2} & 0.0 & 1.9 & 25.9 \\
+\texttt{haze} (\texttt{RESIDE\_subset}, $n$=54) & 0.0 & 0.0 & 0.0 & 0.0 & \textbf{100.0} & 0.0 & 0.0 \\
+\bottomrule
+\multicolumn{8}{@{}l}{\footnotesize \textsuperscript{*}Legacy \texttt{LIVE1\_subset} contained AWGN ($\sigma=17.24$); true JPEG evaluation uses deterministic \texttt{JPEG29\_proxy} (Table~\ref{tab:clean_bench}).}
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Zero-LLM \texttt{MobileNetV3-Small} + 6 physics-hint multi-label router validation metrics (\texttt{learned\_router\_metrics.json}).}
+\label{tab:router_val}
+\small
+\begin{tabular}{@{}lccc@{\hspace{24pt}}lccc@{}}
+\toprule
+\textbf{Class} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Class} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} \\
+\midrule
+SR & 0.9810 & 0.9904 & \textbf{0.9856} & Haze & 0.9143 & 0.9897 & \textbf{0.9505} \\
+Rain & 0.9773 & 0.9773 & \textbf{0.9773} & Denoise & 0.9709 & 0.9259 & \textbf{0.9479} \\
+JPEG & 1.0000 & 0.9554 & \textbf{0.9772} & Motion Blur & 0.8684 & 0.7021 & 0.7765 \\
+Defocus Blur & 0.9646 & 0.9397 & \textbf{0.9520} & Low-Light & 0.6525 & 0.7857 & 0.7130 \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{Macro Average (8 classes, zero leakage)}} & \multicolumn{4}{r@{}}{\textbf{Macro-F1 = 0.9100}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig6_perception_diagnostics.pdf}
+\caption{Perception diagnostics for both \textsc{MAIR++} profiles: (a) corrected classical 7-signal detector confusion matrix (\% per row); (b) \texttt{MobileNetV3-Small} + 6 physics-hint multi-label validation scores across 8 classes (Macro-F1 = 0.9100, zero test leakage).}
+\label{fig:perception}
+\end{figure}
+
+\subsection{Runtime, Complexity, and Pareto Efficiency}
+Table~\ref{tab:runtime} summarizes measured module-level latencies. Classical detection scales linearly $O(N)$ at $\sim$1\,ms, CaseStore CBR lookup operates independently of image resolution, and \textsc{Adaptive FDiff + DCP} finishes in $\sim$0.4\,s on CPU. On MiO100, \textsc{MAIR++-Edge} averages 2.78\,s/image ($12.7\times$ faster than Original MAIR), \textsc{MAIR++-Router v2} averages 7.99\,s/image ($4.4\times$ faster than Original MAIR, $7.9\times$ faster than AgenticIR), and \textsc{MAIR++-Max v3} (with dual-expert NR-IQA competition) achieves a \textbf{26.29\,s median} runtime (95th percentile 45.33\,s; Group~A 22.39\,s, Group~B 23.10\,s, Group~C 33.19\,s)---still faster than both Original MAIR (35.42\,s) and AgenticIR (63.04\,s), at \textbf{\$0 API cost}.
+
+\begin{table}[H]
+\centering
+\caption{Measured per-module latency and deployment cost breakdown.}
+\label{tab:runtime}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Pipeline Module / System Profile} & \textbf{Measured Time / Image} & \textbf{API Cost} \\
+\midrule
+Classical 7-Signal Detector (\textsc{Edge}) & $\sim$0.7--1.5\,ms (CPU) & \$0 \\
+Learned MobileNetV3 + 6 Hints Router (\textsc{Full}) & $\sim$10\,ms (GPU) & \$0 \\
+CaseStore CBR Retrieval (C9) & $< 1$\,ms (7D fingerprint) & \$0 \\
+Adaptive FDiff + DCP Fusion (C14) & 0.37--0.42\,s (CPU) & \$0 \\
+\midrule
+\textsc{MAIR++-Edge} (MiO100 $n$=320, CPU-only) & \textbf{2.78\,s} avg & \$0 \\
+\textsc{MAIR++-Router v2} (MiO100 $n$=320, 6\,GB GPU) & \textbf{7.99\,s} avg & \$0 \\
+\textsc{MAIR++-Max v3} (MiO100 $n$=1{,}440, 6\,GB GPU) & \textbf{26.29\,s} median (p95: 45.33\,s) & \$0 \\
+Original MAIR~\cite{jiang2026mair} (Workstation GPU + LLM) & 35.42\,s avg & Paid ($\sim$883 tok) \\
+AgenticIR~\cite{zhu2025agenticir} (Workstation GPU + LLM) & 63.04\,s avg & Paid (5.15 calls) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comprehensive Statistical Ablation Studies}\label{sec:ablations}
+We validate every major design choice via three controlled ablations using paired Wilcoxon signed-rank tests (Tables~\ref{tab:p2_ablation}, \ref{tab:t1_ablation}, and~\ref{tab:v3_ablation}); Figure~\ref{fig:ablation_pareto} visualizes the Phase~2 ablation alongside the MiO100 PSNR--latency Pareto frontier.
+
+\begin{table}[H]
+\centering
+\caption{Phase~2 stratified MiO100 component ablation ($n=48$, paired Wilcoxon test vs.\ Full \textsc{MAIR++} with \texttt{nriqa} gate; RB = total rollbacks).}
+\label{tab:p2_ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{$\Delta$PSNR (dB)} & \textbf{$\Delta$SSIM} & \textbf{LPIPS$\downarrow$} & \textbf{NIQE$\downarrow$} & \textbf{RB} & \textbf{$p$ (PSNR)} \\
+\midrule
+\textbf{Full \textsc{MAIR++} (\texttt{nriqa} gate)} & \textbf{+0.56 $\pm$ 1.74} & \textbf{+0.0472} & \textbf{0.445} & 7.21 & 11 & -- \\
+Full (\texttt{ref gate}, legacy) & $-$0.12 $\pm$ 1.44 & +0.0006 & 0.503 & 8.12 & 6 & \textbf{0.0011} \\
+$-$ Quality Gate (C4) & +0.26 $\pm$ 2.08 & +0.0337 & 0.458 & 7.36 & 0 & \textbf{0.0099} \\
+$-$ Re-detection (C2) & +0.37 $\pm$ 1.18 & +0.0444 & 0.447 & 7.20 & 10 & 0.1797 \\
+$-$ DCP Expert (C1) & +0.25 $\pm$ 1.02 & +0.0407 & 0.449 & 7.24 & 11 & 0.1088 \\
+$-$ CaseStore (C9) & +0.57 $\pm$ 1.74 & +0.0485 & 0.447 & 7.21 & 11 & 0.3173 \\
+$-$ NAFNet Expert & +0.59 $\pm$ 1.72 & +0.0485 & 0.449 & 7.24 & 10 & 0.3173 \\
+$-$ SwinIR JPEG & +0.56 $\pm$ 1.74 & +0.0472 & 0.445 & 7.21 & 11 & 1.0000 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Isolated Tier~1 quality-gating and threshold calibration ablation across 5 target MiO100 combinations ($n=60$; RB = total rollbacks).}
+\label{tab:t1_ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Variant} & \textbf{PSNR (D$\rightarrow$R)} & \textbf{$\Delta$PSNR} & \textbf{SSIM$\uparrow$} & \textbf{LPIPS$\downarrow$} & \textbf{MUSIQ$\uparrow$} & \textbf{RB} & \textbf{Time (s)} \\
+\midrule
+\texttt{Router\_v2} (baseline) & 19.99$\rightarrow$21.17 & +1.18 & 0.7016 & 0.308 & 59.7 & 2 & 8.45 \\
+\texttt{T1\_ens} (consensus gate) & 19.99$\rightarrow$21.26 & +1.28 & 0.7040 & 0.306 & 59.8 & 13 & 21.66 \\
+\texttt{T1\_alpha} (+ $\alpha$-blending) & 19.99$\rightarrow$21.26 & +1.27 & 0.7025 & 0.305 & 59.7 & 4 & 34.99 \\
+\textbf{\texttt{T1\_cal} (+ calibrated $\boldsymbol{\tau}$)} & \textbf{19.99$\rightarrow$21.55} & \textbf{+1.56} & \textbf{0.7135} & \textbf{0.293} & \textbf{60.2} & 5 & 38.59 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{\textsc{MAIR++-Max v3} component ablation on stratified MiO100 ($n=32$, 2/combo $\times$ 16 combos; RB = total rollbacks; paired Wilcoxon test and Cohen's $d$).}
+\label{tab:v3_ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{PSNR$\uparrow$} & \textbf{$\Delta$Gain} & \textbf{$\Delta$vs Full} & \textbf{SSIM$\uparrow$} & \textbf{RB} & \textbf{$p$} & \textbf{Cohen's $d$} \\
+\midrule
+\textbf{Full \textsc{MAIR++-Max v3}} & \textbf{22.51} & \textbf{+3.00} & -- & 0.7387 & 2 & -- & -- \\
+$-$ MoCE-IR CDD11 & 22.11 & +2.59 & \textbf{$-$0.40} & 0.7367 & 2 & 0.3173 & $-$0.177 \\
+$-$ Consensus NR-IQA Gate & 22.12 & +2.61 & \textbf{$-$0.39} & 0.7406 & 0 & 0.4652 & $-$0.171 \\
+$-$ Blur-Aware Classical SR & 22.29 & +2.77 & \textbf{$-$0.22} & 0.7311 & 2 & \textbf{0.0796} & \textbf{$-$0.363} \\
+$-$ Adaptive FDiff+DCP & 22.49 & +2.97 & $-$0.02 & 0.7407 & 3 & 0.9165 & $-$0.032 \\
+$-$ Luminance Guard & 22.51 & +3.00 & $-$0.00 & 0.7387 & 2 & 0.3173 & $-$0.177 \\
+$-$ Retinexformer-FiveK & 22.53 & +3.01 & +0.02 & 0.7415 & 2 & 0.5930 & +0.167 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig7_ablation_efficiency.pdf}
+\caption{(a) Phase~2 component ablation ($\Delta$PSNR, $n=48$), demonstrating statistically significant superiority of NR-IQA gating over legacy degraded-reference gating ($p=0.0011$) and deterministic rollback (C4, $p=0.0099$); (b) Weighted MiO100 PSNR vs.\ latency Pareto trade-off highlighting the \$0-API high-PSNR operating region.}
+\label{fig:ablation_pareto}
+\end{figure}
+
+Three actionable findings emerge: (i) removing degraded-reference bias yields a highly significant $+0.68$\,dB jump ($p=0.0011$ PSNR, $p=0.0025$ SSIM) and C4 rollback prevents significant regression ($p=0.0099$); (ii) binary consensus gating with calibrated thresholds (\texttt{T1\_cal}) outperforms slow 3-step $\alpha$-blending grids ($+0.29$\,dB extra gain, including $+1.42$\,dB on \texttt{haze+noise}); and (iii) in \textsc{Max v3}, \texttt{MoCE-IR CDD11} ($-0.40$\,dB), the Consensus NR-IQA Gate ($-0.39$\,dB), and Blur-Aware Classical SR ($-0.22$\,dB, $p=0.0796$, $d=-0.363$) provide the largest individual contributions. While \texttt{Retinexformer-FiveK} and the luminance guard appear neutral on the first 2 images/combo ($n=32$), they drive key gains across the broader $n=320$ stratified evaluation (e.g., $+1.31$\,dB on \texttt{rain+dark}, $+0.43$\,dB on \texttt{motion+dark}).
+
+\subsection{Quality Gate Stability Analysis}
+Across the full \textbf{1,440-image official MiO100 evaluation}, the consensus NR-IQA Quality Gate executed \textbf{173 rollbacks across 158 distinct images (11.0\%)}---actively blocking harmful over-sharpening, luminance drift, or mismatched deblur passes rather than passively remaining inert. Rollback rates scale naturally with degradation severity: Group~A 9.7\% avg/img, Group~B 7.8\%, and the hardest 3-degradation Group~C 20.0\%.
+
+\subsection{Reproducibility and Open Source}
+All source code, pinned dependency manifests (\texttt{requirements.txt}), router training scripts (\texttt{scripts/train\_learned\_router.py}), full MiO100 reproduction commands (\texttt{REPLICATION.md}), LaTeX table generator (\texttt{scripts/generate\_latex\_tables.py}), and verified per-image CSV/JSON logs are publicly hosted at \url{https://github.com/aswinsanthosh2006/MAIR_Project} (branch \texttt{phase-2}, data commit \texttt{c081938}, manuscript commit \texttt{9d1e458}).
+
+% ─────────────────────────────────────────────────────────────────────────
+% SECTION 7: DISCUSSION AND LIMITATIONS
+% ─────────────────────────────────────────────────────────────────────────
+\section{Discussion and Limitations}
+
+\subsection{Zero-LLM Deterministic Control vs.\ Cloud LLMs}
+Our results demonstrate that replacing costly LLM planning and reflection loops with a compact physics-guided neural router and mathematically bounded NR-IQA consensus gating matches---and in Group~B ($+0.26$\,dB / $+0.0144$ SSIM) and Group~C SSIM ($+0.0006$) \textit{surpasses}---Original MAIR while outperforming AgenticIR overall ($+0.15$\,dB). Beyond quantitative parity, zero-LLM orchestration guarantees reproducible decisions, zero recurring API costs, consumer-GPU accessibility, and complete data sovereignty for clinical surgical workflows.
+
+\subsection{Limitations and Honest Gaps}
+\begin{enumerate}
+  \item \textbf{Perceptual NR-IQA Gap on MiO100:} On the full $n=1{,}440$ test set, \textsc{MAIR++-Max v3} trails Original MAIR slightly on Group~A PSNR ($-0.25$\,dB) and aggregate NR-IQA scores (e.g., weighted MUSIQ 53.0 vs.\ 57.6 in Original MAIR), largely concentrated on blur+JPEG combinations (\texttt{defocus+jpeg} $-0.82$\,dB; \texttt{motion+jpeg} $-0.47$\,dB).
+  \item \textbf{Weakest Router Classes:} While Macro-F1 reaches 0.9100, \texttt{motion\_blur} recall (0.7021) and \texttt{lowlight} precision (0.6525) leave room for targeted focal-loss retraining and hard-negative mining.
+  \item \textbf{Sequential Latency Overhead of Dual Arbitration:} Evaluating competing Stage-3 specialists increases median runtime from 7.99\,s (\textsc{Router v2}) to 26.29\,s (\textsc{Max v3}); conditional early-exit gating could recover much of this speed gap.
+  \item \textbf{Domain Gaps in Legacy \& Unpaired Benchmarks:} \texttt{JPEG29\_proxy} serves as a deterministic substitute for corrupted legacy LIVE1 files, and unconstrained real-world paired/unpaired natural image benchmarks beyond \textsc{DeSmoke-LAP} remain important next evaluation targets.
+\end{enumerate}
+
+\subsection{Threats to Validity}
+\textbf{Internal Validity:} Synthetic compound corruptions (MiO100, RESIDE, synthetic DeSmoke) approximate but do not exhaust non-linear physical sensor noise, lens aberration, or turbulent smoke dynamics. \textbf{Construct Validity:} PSNR/SSIM and deep NR-IQA networks (MANIQA, MUSIQ, CLIP-IQA) can disagree on perceptual sharpness versus fidelity; our multi-metric consensus mitigates but cannot eliminate metric bias. \textbf{External Validity:} Calibrated thresholds and the $\mu_Y < 75.0$ luminance guard were tuned on natural scenes; transferring MAIR++ to radiology, microscopy, or satellite imagery warrants domain-specific threshold recalibration.
+
+% ─────────────────────────────────────────────────────────────────────────
+% SECTION 8: FUTURE WORK
+% ─────────────────────────────────────────────────────────────────────────
+\section{Future Work}
+Four concrete research directions extend the MAIR++ foundation: (i) \textbf{Temporal Video Restoration}---incorporating optical-flow consistency into CaseStore memory for real-time laparoscopic smoke video streams; (ii) \textbf{Learned Routing Refinement \& Fast Arbitration}---focal-loss retraining to lift \texttt{motion\_blur} recall and \texttt{lowlight} precision, paired with confidence-gated early exit to skip unnecessary dual-expert runs; (iii) \textbf{End-to-End Differentiable Scheduling}---replacing discrete rule branches with soft differentiable gating trained jointly on perceptual + fidelity losses; and (iv) \textbf{Federated Edge Memory}---privacy-preserving synchronization of lightweight 7D CaseStore JSON records across clinical edge workstations without sharing raw patient imagery.
+
+% ─────────────────────────────────────────────────────────────────────────
+% SECTION 9: CONCLUSION
+% ─────────────────────────────────────────────────────────────────────────
+\section{Conclusion}
+This paper presented \textbf{MAIR++}, a zero-LLM, \$0-API-cost, fully offline dual-profile agentic framework for multi-degradation image restoration. By combining reverse-causal three-stage scheduling, corrected anisotropic classical detection (\textbf{95.0\%} noise, \textbf{96.3\%} blur, \textbf{100.0\%} haze), a zero-leakage \texttt{MobileNetV3-Small} + 6 physics-hint router (\textbf{0.9100 Macro-F1}), statistically validated consensus NR-IQA quality gating ($p=0.0011$ / $p=0.0099$), Adaptive FDiff + sky-safe DCP fusion (\textbf{+6.18 / +6.21\,dB} on \textsc{RESIDE} in $\sim$0.4\,s on CPU), blur-type-aware SR, and dual-expert arbitration, \textsc{MAIR++-Max v3} achieves \textbf{20.44\,dB / 0.6459 SSIM} across \textbf{all 1,440 official MiO100 test images}. It outperforms \textbf{AgenticIR} overall ($+0.15$\,dB), achieves parity with \textbf{Original MAIR} ($-0.11$\,dB / $-0.0011$ SSIM) while \textbf{surpassing Original MAIR on Group~B} ($+0.26$\,dB / $+0.0144$ SSIM) and \textbf{Group~C SSIM} ($+0.0006$), and beats standalone CVPR'25/NeurIPS'25 all-in-one models (\textbf{MoCE-IR}, \textbf{BioIR5D}) by \textbf{+1.01 to +1.62\,dB} on a single 6\,GB consumer laptop GPU.
+
+% ─────────────────────────────────────────────────────────────────────────
+% DECLARATIONS
+% ─────────────────────────────────────────────────────────────────────────
+\vspace{8pt}
+\section*{Data and Code Availability}
+The complete source code, evaluation pipelines, reproduction guide (\texttt{REPLICATION.md}), and verified per-image CSV/JSON artifacts are publicly available at \url{https://github.com/aswinsanthosh2006/MAIR_Project} (branch \texttt{phase-2}, commit \texttt{c081938}).
+
+\section*{Funding Statement}
+This research received no external funding.
+
+\section*{Declaration of Generative AI and AI-Assisted Technologies in the Writing Process}
+During preparation of this manuscript, no generative AI system was used to fabricate experimental data or alter research images. All reported metrics, visual grids, and statistical tests are generated directly from verified repository code and benchmark outputs. The authors reviewed and edited all content and take full responsibility for the publication.
+
+\section*{Ethics Approval}
+Not applicable. Public benchmark datasets were used exclusively.
+
+\section*{Conflicts of Interest}
+The authors declare no conflicts of interest.
+
+% ─────────────────────────────────────────────────────────────────────────
+% REFERENCES (all 28 verified & cited)
+% ─────────────────────────────────────────────────────────────────────────
+\begin{thebibliography}{99}
+
+\bibitem{zamir2022restormer}
+S.~W. Zamir, A.~Arora, S.~Khan, M.~Hayat, F.~S. Khan, and M.-H. Yang, ``Restormer: Efficient Transformer for High-Resolution Image Restoration,'' in \textit{Proc. IEEE/CVF CVPR}, 2022, pp. 5728--5739.
+
+\bibitem{dosovitskiy2021vit}
+A.~Dosovitskiy et al., ``An Image is Worth 16$\times$16 Words: Transformers for Image Recognition at Scale,'' in \textit{Proc. ICLR}, 2021.
+
+\bibitem{liang2021swinir}
+J.~Liang, J.~Cao, G.~Sun, K.~Zhang, L.~Van Gool, and R.~Timofte, ``SwinIR: Image Restoration Using Swin Transformer,'' in \textit{Proc. IEEE/CVF ICCV Workshops}, 2021, pp. 1833--1844.
+
+\bibitem{liu2021swin}
+Z.~Liu et al., ``Swin Transformer: Hierarchical Vision Transformer using Shifted Windows,'' in \textit{Proc. IEEE/CVF ICCV}, 2021, pp. 10012--10022.
+
+\bibitem{chen2022nafnet}
+L.~Chen, X.~Chu, X.~Zhang, and J.~Sun, ``Simple Baselines for Image Restoration (NAFNet),'' in \textit{Proc. ECCV}, 2022, pp. 17--33.
+
+\bibitem{jiang2026mair}
+X.~Jiang, G.~Li, B.~Chen, and J.~Zhang, ``Multi-Agent Image Restoration,'' \textit{Int. J. Comput. Vis.}, 2026, arXiv:2503.09403v2.
+
+\bibitem{zhang2017dncnn}
+K.~Zhang, W.~Zuo, Y.~Chen, D.~Meng, and L.~Zhang, ``Beyond a Gaussian Denoiser: Residual Learning of Deep CNN for Image Denoising,'' \textit{IEEE Trans. Image Process.}, vol.~26, no.~7, pp. 3142--3155, Jul. 2017.
+
+\bibitem{ronneberger2015unet}
+O.~Ronneberger, P.~Fischer, and T.~Brox, ``U-Net: Convolutional Networks for Biomedical Image Segmentation,'' in \textit{Proc. MICCAI}, 2015, pp. 234--241.
+
+\bibitem{zhang2018ffdnet}
+K.~Zhang, W.~Zuo, and L.~Zhang, ``FFDNet: Toward a Fast and Flexible Solution for CNN-Based Image Denoising,'' \textit{IEEE Trans. Image Process.}, vol.~27, no.~9, pp. 4608--4622, Sep. 2018.
+
+\bibitem{zamir2021mprnet}
+S.~W. Zamir et al., ``Multi-Stage Progressive Image Restoration,'' in \textit{Proc. IEEE/CVF CVPR}, 2021, pp. 14821--14831.
+
+\bibitem{schick2023toolformer}
+T.~Schick et al., ``Toolformer: Language Models Can Teach Themselves to Use Tools,'' \textit{arXiv preprint arXiv:2302.04761}, 2023.
+
+\bibitem{he2011dcp}
+K.~He, J.~Sun, and X.~Tang, ``Single Image Haze Removal Using Dark Channel Prior,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol.~33, no.~12, pp. 2341--2353, Dec. 2011.
+
+\bibitem{wiener1949extrapolation}
+N.~Wiener, \textit{Extrapolation, Interpolation, and Smoothing of Stationary Time Series}. New York: Wiley, 1949.
+
+\bibitem{yao2023react}
+S.~Yao et al., ``ReAct: Synergizing Reasoning and Acting in Language Models,'' in \textit{Proc. ICLR}, 2023.
+
+\bibitem{wang2024agents}
+L.~Wang et al., ``A Survey on Large Language Model Based Autonomous Agents,'' \textit{Front. Comput. Sci.}, 2024.
+
+\bibitem{aamodt1994cbr}
+A.~Aamodt and E.~Plaza, ``Case-Based Reasoning: Foundational Issues, Methodological Variations, and System Approaches,'' \textit{AI Commun.}, vol.~7, no.~1, pp. 39--59, 1994.
+
+\bibitem{li2020zerodce}
+C.~Li et al., ``Zero-Reference Deep Curve Estimation for Low-Light Image Enhancement,'' in \textit{Proc. IEEE/CVF CVPR}, 2020, pp. 1780--1789.
+
+\bibitem{wang2004ssim}
+Z.~Wang, A.~C. Bovik, H.~R. Sheikh, and E.~P. Simoncelli, ``Image Quality Assessment: From Error Visibility to Structural Similarity,'' \textit{IEEE Trans. Image Process.}, vol.~13, no.~4, pp. 600--612, Apr. 2004.
+
+\bibitem{he2013guided}
+K.~He, J.~Sun, and X.~Tang, ``Guided Image Filtering,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol.~35, no.~6, pp. 1397--1409, Jun. 2013.
+
+\bibitem{rejiram2026desmoke}
+R.~Rejiram, P.~M. Ameer, and S.~Deepak, ``TSWaOA--CGAGANet: Trend Factor Smoothing Walrus Optimized Cycle Generative Adversarial Gated Aggregation Network for Dehazing Laparoscopic Images,'' \textit{Eur. Phys. J. Plus}, vol.~141, no.~3, Art.~no.~310, 2026.
+
+\bibitem{jiang2021fbcnn}
+J.~Jiang, K.~Zhang, and R.~Timofte, ``Towards Flexible Blind JPEG Artifacts Removal (FBCNN),'' in \textit{Proc. IEEE/CVF ICCV}, 2021, pp. 4997--5006.
+
+\bibitem{cai2023retinexformer}
+Y.~Cai, H.~Bian, J.~Lin, H.~Wang, R.~Timofte, and Y.~Zhang, ``Retinexformer: One-Stage Retinex-Based Transformer for Low-Light Image Enhancement,'' in \textit{Proc. IEEE/CVF ICCV}, 2023.
+
+\bibitem{zhu2025agenticir}
+K.~Zhu, J.~Lin, H.~Wang, et al., ``An Intelligent Agentic System for Complex Image Restoration Problems (AgenticIR),'' in \textit{Proc. ICLR}, 2025.
+
+\bibitem{zamfir2025moceir}
+E.~Zamfir, Z.~Wu, N.~Mehta, Y.~Tan, D.~P. Paudel, Y.~Zhang, and R.~Timofte, ``Complexity Experts are Task-Discriminative Learners for Any Image Restoration (MoCE-IR),'' in \textit{Proc. IEEE/CVF CVPR}, 2025.
+
+\bibitem{cui2025bioir}
+Y.~Cui, W.~Ren, and A.~Knoll, ``Bio-Inspired Image Restoration (BioIR),'' in \textit{Proc. NeurIPS}, 2025.
+
+\bibitem{zhang2018lpips}
+R.~Zhang, P.~Isola, A.~A. Efros, E.~Shechtman, and O.~Wang, ``The Unreasonable Effectiveness of Deep Features as a Perceptual Metric,'' in \textit{Proc. IEEE/CVF CVPR}, 2018, pp. 586--595.
+
+\bibitem{ding2020dists}
+K.~Ding, K.~Ma, S.~Wang, and E.~P. Simoncelli, ``Image Quality Assessment: Unifying Structure and Texture Similarity,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, 2020.
+
+\bibitem{mittal2013niqe}
+A.~Mittal, R.~Soundararajan, and A.~C. Bovik, ``Making a `Completely Blind' Image Quality Analyzer,'' \textit{IEEE Signal Process. Lett.}, vol.~20, no.~3, pp. 209--212, 2013.
+
+\bibitem{yang2022maniqa}
+S.~Yang et al., ``MANIQA: Multi-Dimension Attention Network for No-Reference Image Quality Assessment,'' in \textit{Proc. IEEE/CVF CVPR Workshops}, 2022.
+
+\bibitem{ke2021musiq}
+J.~Ke et al., ``MUSIQ: Multi-Scale Image Quality Transformer,'' in \textit{Proc. IEEE/CVF ICCV}, 2021.
+
+\bibitem{wang2023clipiqa}
+J.~Wang, K.~C.~K. Chan, and C.~C. Loy, ``Exploring CLIP for Assessing the Look and Feel of Images,'' in \textit{Proc. AAAI}, 2023.
+
+\end{thebibliography}
+
+\end{document}
