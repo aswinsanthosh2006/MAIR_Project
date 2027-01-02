@@ -1,0 +1,39 @@
+{
+  "augumented_dataset": {
+    "root": "F:\\Augumented Data set\\Augumented Data set",
+    "train_idx_range": [
+      0,
+      19999
+    ],
+    "val_idx_range": [
+      20000,
+      22499
+    ],
+    "test_idx_range": [
+      22500,
+      24999
+    ],
+    "n_train": 20000,
+    "n_val": 2500,
+    "n_test": 2500
+  },
+  "desmoke_lap": {
+    "root": "F:\\Mair\\datasets\\DeSmoke-LAP dataset\\Dataset",
+    "train_cases": [
+      "TLH_2",
+      "TLH_6",
+      "TLH_7",
+      "TLH_8",
+      "TLH_9",
+      "TLH_10",
+      "TLH_11",
+      "TLH_12"
+    ],
+    "test_cases": [
+      "TLH_16",
+      "TLH_17"
+    ],
+    "n_train_per_domain": 2400,
+    "n_test_per_domain": 600
+  }
+}

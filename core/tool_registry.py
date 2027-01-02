@@ -43,6 +43,8 @@ from experts.adaptive_fdiff_expert  import (                                # Ph
     restore_adaptive_fdiff_only,
     restore_adaptive_fdiff_dcp,
 )
+from experts.clinical_desmoke_expert import restore_clinical_desmoke_v2     # Clinical tint-free surgical desmoking
+from experts.lap_desmoke_gan_expert  import restore_lap_desmoke_gan         # C18: Residual DCP-CycleGAN (laparoscopic)
 from experts._restormer_runner      import (                                # Phase 3: GPU Restormer specialists
     restore_motion_deblur  as restore_restormer_motion,
     restore_defocus_deblur as restore_restormer_defocus,
@@ -255,6 +257,32 @@ REGISTRY = {
         "preserves_size": True,
         "profile":     "both",
         "description": "Spatially adaptive fusion of sky-safe DCP and Adaptive FDiff for haze & surgical smoke",
+    },
+    "clinical_desmoke_v2": {
+        "name":        "Clinical FDiff+DCP v2 (Tint-Free Desmoking)",
+        "fn":          restore_clinical_desmoke_v2,
+        "task":        "haze",
+        "handles":     ["haze"],
+        "stage":       "scene",
+        "speed":       "very_fast",
+        "quality":     "very_high",
+        "gpu_boost":   False,
+        "preserves_size": True,
+        "profile":     "clinical",
+        "description": "Neutral-A DCP + FDiff + glint guard + mild CLAHE for surgical smoke (15-17 FPS CPU, zero weights)",
+    },
+    "lap_desmoke_gan": {
+        "name":        "Residual DCP-CycleGAN (C18)",
+        "fn":          restore_lap_desmoke_gan,
+        "task":        "haze",
+        "handles":     ["haze"],
+        "stage":       "scene",
+        "speed":       "very_fast",
+        "quality":     "high",
+        "gpu_boost":   True,
+        "preserves_size": True,
+        "profile":     "clinical",
+        "description": "Trained Residual ResNet-6 DCP-CycleGAN for unpaired laparoscopic smoke (67-71 FPS GPU)",
     },
     # ── Phase 3: SOTA GPU Specialists (MAIR++-Full profile) ─────────────────
     "fbcnn_jpeg": {
