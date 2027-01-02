@@ -204,7 +204,7 @@ def run_three_stage_scheduler(
     use_redetection:  bool = True,    # C2:  enable/disable inter-stage re-detection
     disabled_experts: set[str] | list[str] | None = None,  # ablation helper
     gate_mode:          str  = "reference",   # "reference" | "nriqa" (fixes degraded-ref bias)
-    profile:            str | None = None,    # None (legacy) | "edge" | "full" (multi-task per stage!)
+    profile:            str | None = None,    # None (legacy) | "edge" | "full" | "clinical"
     use_learned_router: bool = False,         # Use trained MobileNetV3 8-class multi-label router
     router_threshold:   float = 0.45,         # Probability threshold for learned router tasks
 ) -> dict:
@@ -294,16 +294,18 @@ def run_three_stage_scheduler(
     experts_used     = []
     rollback_count   = 0
 
-    # ── Profiled Multi-Task Reverse-Causal Execution ("full" | "edge") ──────
-    # Handles compound same-stage degradations cleanly (e.g., rain+haze, rain+dark,
-    # denoise+blur+SR) in physically sound sub-order:
+    # ── Profiled Multi-Task Reverse-Causal Execution ("full" | "edge" | "clinical") ──
+    # Handles compound same-stage degradations cleanly in physically sound sub-order:
     #   Compression: jpeg
-    #   Imaging:     denoise -> blur -> sr
-    #   Scene:       rain -> haze -> lowlight
+    #   Imaging:     denoise -> blur -> sr  (sr bypassed in "clinical" mode)
+    #   Scene:       rain -> haze (clinical_desmoke_v2 in "clinical") -> lowlight
     # Each sub-step is gated deterministically by C4 (nriqa or reference).
-    if profile in ("full", "edge"):
+    if profile in ("full", "edge", "clinical"):
         from core.tool_registry import STAGE_TASK_ORDER, PROFILE_PREFERRED_EXPERTS
         pref_map = PROFILE_PREFERRED_EXPERTS[profile]
+        if profile == "clinical":
+            clinical_eval = True
+            gate_mode = "nriqa"
         _log(f"   Profile: MAIR++-{profile.upper()} (multi-task stage execution)")
 
         def _eval_nr_or_ref(ref_p, cand_p):
@@ -337,7 +339,12 @@ def run_three_stage_scheduler(
                 # keep scene threshold >= 0.30 unless clinical_eval=True (surgical smoke).
                 if stage == "scene" and not clinical_eval:
                     stage_thr = max(stage_thr, 0.30)
-                active_tasks = [t for t in STAGE_TASK_ORDER[stage] if scores.get(t, 0.0) >= stage_thr]
+                if profile == "clinical":
+                    # On laparoscopic frames, smooth tissue triggers false blur & 256px triggers false SR;
+                    # run Stage-3 clinical desmoking directly without SR distortion.
+                    active_tasks = ["haze"] if stage == "scene" else []
+                else:
+                    active_tasks = [t for t in STAGE_TASK_ORDER[stage] if scores.get(t, 0.0) >= stage_thr]
             if not active_tasks:
                 stage_results[stage] = {"skipped": True}
                 continue

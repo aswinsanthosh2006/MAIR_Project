@@ -1,7 +1,7 @@
 <div align="center">
 
-# MAIR++ (`MAIR+ v2` / `MAIR++-Max v3`)
-### Zero-LLM Multi-Agent Image Restoration with Physics-Guided Routing, Adaptive Frequency Dehazing & Consensus Quality Gating
+# MAIR++ (`MAIR+ v2` / `MAIR++-Max v3` / `Clinical`)
+### Zero-LLM Tri-Profile Multi-Agent Image Restoration with Physics-Guided Routing, Adaptive Frequency Dehazing & Consensus Quality Gating
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python)](https://python.org)
 [![PyTorch](https://img.shields.io/badge/PyTorch-CUDA%206GB-ee4c2c?style=for-the-badge&logo=pytorch)](https://pytorch.org)
@@ -32,7 +32,9 @@
 - **Adaptive FDiff + Sky-Safe DCP Fusion (`C14`):** **`+6.18 dB / +0.0952 SSIM`** on `RESIDE_indoor` (`n=100`, `0.367 s` CPU) and **`+6.21 dB / +0.0930 SSIM`** on `RESIDE_outdoor` (`n=100`, `0.423 s` CPU), rescuing classical DCP's outdoor sky regression (`−0.32 dB`).
 - **Clean Deterministic Denoising (`MAIR++-Full`, `seed=42`):** **`+7.42 dB`** (`BSD68_s25`), **`+7.96 dB`** (`BSD68_s30`), **`+7.74 dB`** (`Set14_s25`), and **`+8.93 dB`** (`Kodak24_s25`), slashing LPIPS to `0.090–0.106`.
 - **Statistically Validated Quality Gating (`C4`, `C15`):** Switching from degraded-reference gating to **NR-IQA gating (`nriqa`)** lifts MiO100 ablation gain from `−0.12 dB` to **`+0.56 dB`** (**Wilcoxon `p = 0.0011` PSNR, `p = 0.0025` SSIM**); removing rollback (`C4`) drops gain to `+0.26 dB` (**`p = 0.0099`**). On full `n=1,440`, the consensus gate actively executed **173 rollbacks across 158 images (11.0%)**.
-- **Overleaf-Ready Journal Manuscript:** Complete 28-page package with **10 real figures** (7 vector PDFs + 3 qualitative visual grids), **16 tables**, **Algorithm 1**, and **31 verified references** available in [`overleaf_package/`](overleaf_package/) and [`MAIRPP_Overleaf_Package.zip`](MAIRPP_Overleaf_Package.zip) (2.02 MB).
+- **Unified Tri-Profile CLI (`--profile edge | full | clinical`):** Single entry point ([`ARCHITECTURE.md`](ARCHITECTURE.md)) switching cleanly between CPU-only `Edge`, 6 GB GPU `Full` (`MAIR++-Max v3`), and deterministic real-time surgical desmoking `Clinical` (`Clinical FDiff+DCP v2`, 15–17 FPS CPU, zero hallucination).
+- **Held-Out Unpaired Surgical Smoke (`Augumented_TEST` & unseen `DeSmoke-LAP TLH_16/17`, `n=50` each):** Zero-training **`Clinical FDiff+DCP v2`** achieves the **best NIQE (`4.915 / 5.062`, Wilcoxon `p < 1e-14`)**, **best `FADE*` fog-density proxy (`0.341 / 0.297`)**, and lowest residual smoke (`J_dark = 0.052 / 0.040`) at **15–17 FPS CPU** — outperforming `MoCE-IR CDD11` (CVPR'25) and a newly trained **Residual `DCP-CycleGAN` (`C18`)** on perceptual naturalness without fabricating anatomy.
+- **Overleaf-Ready Journal Manuscript & Guide PPTX:** Complete unified package with **13 figures** (7 vector PDFs + 6 real visual grids), **18 tables**, **Algorithm 1**, and **31 verified references** in [`overleaf_package/`](overleaf_package/) and [`MAIRPP_Overleaf_Package.zip`](MAIRPP_Overleaf_Package.zip) (`4.85 MB`), plus a 14-slide presentation at [`results/MAIRPP_Complete_Guide_Presentation.pptx`](results/MAIRPP_Complete_Guide_Presentation.pptx).
 
 ---
 
@@ -93,7 +95,7 @@ Degraded Input Image
 
 ---
 
-## Contributions (`C1–C17`)
+## Contributions (`C1–C18`)
 
 ### Core Framework & Classical Extensions (`C1–C13`)
 | ID | Contribution | Module | Purpose |
@@ -112,13 +114,14 @@ Degraded Input Image
 | **C12** | Expert Voting Ensemble | `scheduler/voting_scheduler.py` | Evaluates top-2 candidates, keeps best |
 | **C13** | Wiener Deconvolution Deblur | `experts/wiener_deblur_expert.py` | Frequency-domain blind deblur CPU fallback |
 
-### Phase 2–3 Publication-Level Advances (`C14–C17`)
+### Phase 2–4 Publication-Level Advances (`C14–C18`)
 | ID | Contribution | Module | Key Verified Result |
 | :--- | :--- | :--- | :--- |
 | **C14** | **Adaptive FDiff + Sky-Safe DCP** | `experts/adaptive_fdiff_expert.py` | `+6.18 / +6.21 dB` on RESIDE Indoor/Outdoor (~0.4s/img CPU) |
 | **C15** | **Consensus NR-IQA Quality Gate** | `evaluation/no_ref_metrics.py`, `scripts/run_mairpp_max_v3.py` | Bias-free 4-metric gating (`p=0.0011` vs ref, `p=0.0099` C4) |
 | **C16** | **Zero-LLM Multi-Label Router** | `core/learned_router.py`, `scripts/train_learned_router.py` | `MobileNetV3-Small` + 6 physics hints (`0.9100` Macro-F1) |
 | **C17** | **Dual-Profile + Arbitration** | `scripts/run_mairpp_max_v3.py`, `core/tool_registry.py` | Blur-aware SR + dual haze (`FDiff+DCP ↔ MoCE-CDD11`) & low-light (`Zero-DCE ↔ Retinexformer-FiveK`) |
+| **C18** | **Clinical Mode & DCP-CycleGAN** | `experts/clinical_desmoke_expert.py`, `experts/lap_desmoke_gan_expert.py` | NIQE `4.915 / 5.062`, `FADE*` `0.341 / 0.297`, 15–17 FPS CPU (0-train, non-generative) |
 
 ---
 
@@ -204,6 +207,37 @@ Degraded Input Image
 | 20% | 16.58 | 0.7463 | 5.72 | 42.41 |
 | 30% | 17.15 | 0.7492 | 5.12 | 52.96 |
 | 40% | 17.77 | 0.7581 | 4.97 | 54.40 |
+
+### 4b. Held-Out Unpaired Surgical Smoke Benchmarks (`--profile clinical` & `C18`)
+
+> **Why no PSNR / SSIM here?** Both surgical corpora are **unpaired** (mean NCC = `−0.006 ± 0.227`, `0/50 > 0.5` — same filenames show completely different camera views/tools). Comparing them pixel-by-pixel with PSNR/SSIM is mathematically invalid, so we evaluate strictly with No-Reference IQA (`NIQE`, `BRISQUE`, `PIQE`, `FADE*` fog-density proxy, `MANIQA`, `MUSIQ`, `CLIP-IQA`) and residual dark-channel smoke (`J_dark`).
+
+| Split (`n=50` unseen) | Method | NIQE ↓ | BRISQUE ↓ | PIQE ↓ | `FADE*` ↓ | MANIQA ↑ | MUSIQ ↑ | CLIP ↑ | `J_dark` ↓ | Time (s) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Aug_TEST`** | Hazy Input | 6.957 | 39.371 | 50.764 | 0.985 | 0.187 | 32.671 | 0.426 | 0.301 | — |
+| **`Aug_TEST`** | `DCP Only (C1)` | 5.732 | 33.961 | 42.765 | 0.426 | 0.201 | 33.312 | 0.452 | 0.061 | 0.044 |
+| **`Aug_TEST`** | `Adaptive FDiff` | 5.675 | 31.379 | 35.946 | 0.694 | **0.209** | **35.845** | 0.482 | 0.241 | 0.024 |
+| **`Aug_TEST`** | `FDiff+DCP (C14)` | 5.641 | 33.350 | 40.471 | 0.576 | 0.206 | 33.974 | 0.466 | 0.157 | 0.061 |
+| **`Aug_TEST`** | **`Clinical FDiff+DCP v2` (0-train, CPU)** | **4.915** | 29.527 | 32.038 | **0.341** | 0.207 | 34.802 | **0.502** | **0.052** | 0.060 |
+| **`Aug_TEST`** | `MoCE-IR CDD11` *(CVPR'25)* | 6.872 | 37.615 | 51.420 | 0.585 | 0.188 | 34.323 | 0.432 | 0.164 | 0.244 |
+| **`Aug_TEST`** | `DCP-CycleGAN (Aug, C18)` | 7.556 | 28.339 | 21.621 | 0.583 | 0.192 | 31.921 | 0.379 | 0.143 | 0.018 |
+| **`Aug_TEST`** | `DCP-CycleGAN (DSL-FT, C18)` | 7.814 | **19.659** | **19.696** | 0.573 | 0.174 | 30.791 | 0.449 | 0.132 | **0.015** |
+| *`Aug_TEST`* | *Clear Reference (unpaired)* | *6.820* | *36.891* | *57.923* | *0.629* | *0.237* | *39.344* | *0.446* | *0.135* | — |
+| **`TLH_16/17`** | Hazy Input | 7.422 | 32.807 | 40.656 | 0.753 | 0.226 | 38.931 | 0.484 | 0.252 | — |
+| **`TLH_16/17`** | `DCP Only (C1)` | 6.085 | 29.351 | 32.452 | 0.371 | **0.236** | 39.290 | 0.534 | 0.052 | 0.050 |
+| **`TLH_16/17`** | `Adaptive FDiff` | 5.725 | 26.618 | 30.345 | 0.580 | 0.224 | **42.083** | 0.528 | 0.209 | 0.021 |
+| **`TLH_16/17`** | `FDiff+DCP (C14)` | 5.817 | 28.112 | 30.188 | 0.483 | 0.231 | 40.837 | **0.535** | 0.132 | 0.064 |
+| **`TLH_16/17`** | **`Clinical FDiff+DCP v2` (0-train, CPU)** | **5.062** | 25.303 | 25.660 | **0.297** | 0.224 | 39.799 | 0.510 | **0.040** | 0.066 |
+| **`TLH_16/17`** | `MoCE-IR CDD11` *(CVPR'25)* | 7.123 | 31.623 | 39.095 | 0.577 | 0.229 | 39.918 | 0.509 | 0.182 | 0.197 |
+| **`TLH_16/17`** | `DCP-CycleGAN (Aug, C18)` | 7.342 | 26.065 | 21.546 | 0.470 | 0.227 | 39.441 | 0.454 | 0.122 | 0.015 |
+| **`TLH_16/17`** | `DCP-CycleGAN (DSL-FT, C18)` | 7.316 | **18.854** | **19.821** | 0.451 | 0.221 | 38.452 | 0.489 | 0.107 | **0.014** |
+| *`TLH_16/17`* | *Clear Reference (unpaired)* | *7.155* | *32.583* | *44.034* | *0.532* | *0.261* | *42.197* | *0.512* | *0.144* | — |
+
+<sub>*`FADE*` is a local fog-density proxy (not MATLAB `fade.m`). Honest finding: `DCP-CycleGAN (DSL-FT)` lowers BRISQUE/PIQE but raises NIQE (`7.81/7.32`), leaving mild haze/grain on extreme white-out frames. **Ethics:** `Clinical FDiff+DCP v2` is strictly non-generative, deterministic physics (zero fabricated anatomy, 100% offline), and is a research prototype (not FDA/CE-cleared for live OR use).</sub>
+
+<p align="center">
+  <img src="results/visual_grids/hazy_vs_mairpp_final.jpg" width="60%" alt="MAIR++ Clinical Before vs After (Initial Hazy Input vs Clinical FDiff+DCP v2)"/>
+</p>
 
 ### 5. Clean Academic Benchmarks (`seed=42`, `results/phase3_clean_full_summary.csv`)
 
@@ -318,8 +352,10 @@ $env:TORCH_HOME="$PWD\models\torch_cache"
 $env:HF_HOME="$PWD\models\hf_cache"
 $env:PYIQA_CACHE_DIR="$PWD\models\pyiqa_cache"
 
-# Run single image through the pipeline (HTML report card C7)
-python run_pipeline.py --input path/to/image.png --report html
+# Run single image through any unified MAIR++ profile (Edge / Full / Clinical)
+python run_pipeline.py --input path/to/image.png --profile edge
+python run_pipeline.py --input path/to/image.png --profile full --report html
+python run_pipeline.py --input path/to/surgical_frame.png --profile clinical
 
 # Generate Before | MAIR++ Output | Ground Truth comparison grid
 python scripts/visualize_grid.py --show
@@ -341,9 +377,10 @@ MAIR_Project/
 ├── CONTRIBUTIONS.md                       ← Detailed C1–C13 contribution notes
 ├── main.tex                               ← Synced manuscript source (booktabs tables)
 ├── paper_overleaf_final.tex               ← Single-file standalone LaTeX manuscript
-├── MAIRPP_Overleaf_Package.zip            ← Ready-to-upload Overleaf zip (2.02 MB)
+├── MAIRPP_Overleaf_Package.zip            ← Ready-to-upload Overleaf zip (4.85 MB)
+├── ARCHITECTURE.md                        ← Final unified tri-profile structure map
 ├── overleaf_package/                      ← Complete Overleaf journal manuscript folder
-│   ├── main.tex                           ← 28-page serif manuscript (10 figs, 16 tables, 31 refs)
+│   ├── main.tex                           ← Unified serif manuscript (13 figs, 18 tables, 31 refs)
 │   ├── README_OVERLEAF.txt                ← Upload & compile instructions
 │   └── figures/                           ← 7 vector PDFs + 3 real qualitative grids
 ├── requirements.txt / requirements_minimal.txt
@@ -409,6 +446,10 @@ MAIR_Project/
 
 ## Detailed Reports
 
+- **[Unified System Architecture (`ARCHITECTURE.md`)](ARCHITECTURE.md)**
+- **[Complete Guide Presentation (`PPTX`, 14 slides)](results/MAIRPP_Complete_Guide_Presentation.pptx)**
+- **[Held-Out Clinical Surgical Smoke Report (`C18` + `Clinical FDiff+DCP v2`)](results/DESMOKE_C18_REPORT.md)**
+- [Augmented Surgical Dataset Analysis (`Augumented Data set`)](results/AUGMENTED_DATASET_ANALYSIS.md)
 - **[Full Official MiO100 Report (`MAIR++-Max v3`, `n=1,440`)](results/MAIRPP_MAX_V3_FULL1440_REPORT.md)**
 - [Stratified MiO100 Report (`MAIR++-Max v3`, `n=320`)](results/MAIRPP_MAX_V3_REPORT.md)
 - [`MAIR++-Max v2` Report (`n=320`)](results/MAIRPP_MAX_V2_REPORT.md)

@@ -396,6 +396,15 @@ PROFILE_PREFERRED_EXPERTS = {
         "haze":     "adaptive_fdiff_dcp",
         "lowlight": "zero_dce_lowlight",
     },
+    "clinical": {
+        "jpeg":     "opencv_fast_jpeg",
+        "denoise":  "nafnet_lite_denoise",
+        "blur":     "wiener_deblur",
+        "sr":       None,                      # Bypass SR upscaling on surgical frames
+        "rain":     "freq_derain",
+        "haze":     "clinical_desmoke_v2",     # Tint-free, zero-training, 15-17 FPS CPU
+        "lowlight": "zero_dce_lowlight",
+    },
 }
 
 

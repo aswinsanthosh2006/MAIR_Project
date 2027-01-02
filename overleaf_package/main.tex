@@ -18,7 +18,7 @@
 \usepackage{array}
 \usepackage{tabularx}
 \usepackage{caption}
-\captionsetup{font=small,labelfont=bf,skip=6pt}
+\captionsetup{font=small,labelfont=bf,skip=8pt}
 \usepackage{subcaption}
 \usepackage{xcolor}
 \usepackage{cite}
@@ -48,9 +48,7 @@
 % TITLE PAGE
 % ─────────────────────────────────────────────────────────────────────────
 \begin{center}
-  {\LARGE\bfseries MAIR++: A Zero-LLM Agentic Framework for Multi-Degradation\\[4pt]
-  Image Restoration with Physics-Guided Routing, Adaptive Frequency\\[4pt]
-  Dehazing, and Consensus Quality Gating\par}
+  {\LARGE\bfseries MAIR++: A Zero-LLM Agentic Framework for Multi-Degradation Image Restoration with Physics-Guided Routing, Adaptive Frequency Dehazing, and Consensus Quality Gating\par}
 
   \vspace{16pt}
   {\large
@@ -83,7 +81,7 @@
 \noindent\rule{\textwidth}{0.6pt}
 
 \begin{abstract}
-\noindent Image restoration in real-world scenarios remains challenging due to the simultaneous presence of multiple interacting and unknown degradations, including atmospheric haze, surgical smoke, rain streaks, low illumination, optical blur, sensor noise, low resolution, and lossy compression artifacts. Recent multi-agent image restoration (IR) frameworks such as AgenticIR and MAIR address compound degradations by reversing physical degradation causality via cloud-hosted Large Language Models (LLMs) and vision-language models (VLMs). While conceptually compelling, LLM-orchestrated restoration imposes high inference latency (35--63\,s/image), recurring token costs, non-deterministic planning, and data-privacy barriers incompatible with sensitive clinical environments such as laparoscopic surgery. This paper presents \textbf{MAIR++}, a zero-LLM, \$0-API-cost, fully offline, dual-profile multi-agent restoration framework engineered for both CPU-only edge systems (\textsc{MAIR++-Edge}) and single consumer 6\,GB GPUs (\textsc{MAIR++-Full}). Built on the reverse-causal Three-Stage Framework (\textit{Compression $\rightarrow$ Imaging $\rightarrow$ Scene}), MAIR++ replaces cloud LLM perception with either a corrected, training-free 7-signal classical estimator array (Edge; blur 96.3\%, noise 95.0\%, haze 100.0\%, low-light 72.2\%) or a lightweight \texttt{MobileNetV3-Small} + 6 physics-hint multi-label router (Full; \textbf{0.9100 Macro-F1}, $\sim$10\,ms/image, zero test leakage), guarded by resolution and luminance physics priors. The framework integrates 17 contributions (\textbf{C1--C17}), including CaseStore case-based reasoning (CBR), monotone iterative inter-stage re-detection, Spatial Integrity Guards, blind frequency-domain Wiener deconvolution, \textbf{Adaptive FDiff + sky-safe Dark Channel Prior (DCP) fusion} for atmospheric haze and surgical smoke (\textbf{+6.18 / +6.21\,dB} on \textsc{RESIDE} Indoor/Outdoor in $\sim$0.4\,s on CPU), \textbf{bias-free no-reference consensus quality gating} with deterministic rollback (Wilcoxon $p=0.0011$ vs.\ legacy degraded-reference gating; $p=0.0099$ vs.\ disabling rollback), blur-type-aware super-resolution (\textsc{SR $\rightarrow$ deblur} ordering), and zero-LLM dual-expert arbitration for haze and low-light stages. Evaluated across \textbf{all 1,440 official MiO100 test images}, \textsc{MAIR++-Max v3} achieves \textbf{20.44\,dB / 0.6459 SSIM} weighted overall ($+1.84$\,dB / $+0.1206$ SSIM over degraded inputs; LPIPS 0.376, MANIQA 0.293, CLIP-IQA 0.408, MUSIQ 53.0), \textbf{surpassing AgenticIR} (20.29\,dB, $+0.15$\,dB) and matching \textbf{Original MAIR} (20.55\,dB / 0.6470 SSIM) within $-0.11$\,dB / $-0.0011$ SSIM---while \textbf{outperforming Original MAIR on Group~B} ($n=400$: \textbf{21.18\,dB / 0.7148 SSIM}, $+0.26$\,dB / $+0.0144$ SSIM) and \textbf{Group~C SSIM} ($n=400$: \textbf{0.5550} vs.\ 0.5544). On a stratified MiO100 subset ($n=320$), \textsc{MAIR++-Max v3} reaches 20.70\,dB / 0.6512 SSIM (16/16 positive combinations), and \textsc{MAIR++-Router v2} surpasses standalone CVPR'25/NeurIPS'25 all-in-one models (\textbf{MoCE-IR}, \textbf{BioIR5D}) by \textbf{+1.01 to +1.62\,dB} across all three groups. Clean deterministic denoising reaches \textbf{+7.42 to +8.93\,dB} (LPIPS 0.090--0.106), and real \textsc{DeSmoke-LAP} clinical frames show consistent NR-IQA gains. All code, reproduction scripts, and verified per-image CSV/JSON artifacts are publicly available.
+\noindent Image restoration in real-world scenarios remains challenging due to the simultaneous presence of multiple interacting and unknown degradations, including atmospheric haze, surgical smoke, rain streaks, low illumination, optical blur, sensor noise, low resolution, and lossy compression artifacts. Recent multi-agent image restoration (IR) frameworks such as AgenticIR and MAIR address compound degradations by reversing physical degradation causality via cloud-hosted Large Language Models (LLMs) and vision-language models (VLMs). While conceptually compelling, LLM-orchestrated restoration imposes high inference latency (35--63\,s/image), recurring token costs, non-deterministic planning, and data-privacy barriers incompatible with sensitive clinical environments such as laparoscopic surgery. This paper presents \textbf{MAIR++}, a zero-LLM, \$0-API-cost, fully offline, tri-profile multi-agent restoration framework engineered for CPU-only edge systems (\textsc{MAIR++-Edge}), single consumer 6\,GB GPUs (\textsc{MAIR++-Full}), and real-time deterministic surgical desmoking (\textsc{MAIR++-Clinical}, \texttt{--profile clinical}). Built on the reverse-causal Three-Stage Framework (\textit{Compression $\rightarrow$ Imaging $\rightarrow$ Scene}), MAIR++ replaces cloud LLM perception with either a corrected, training-free 7-signal classical estimator array (Edge; blur 96.3\%, noise 95.0\%, haze 100.0\%, low-light 72.2\%) or a lightweight \texttt{MobileNetV3-Small} + 6 physics-hint multi-label router (Full; \textbf{0.9100 Macro-F1}, $\sim$10\,ms/image, zero test leakage), guarded by resolution and luminance physics priors. The framework integrates 18 contributions (\textbf{C1--C18}), including CaseStore case-based reasoning (CBR), monotone iterative inter-stage re-detection, Spatial Integrity Guards, blind frequency-domain Wiener deconvolution, \textbf{Adaptive FDiff + sky-safe Dark Channel Prior (DCP) fusion} for atmospheric haze and surgical smoke (\textbf{+6.18 / +6.21\,dB} on \textsc{RESIDE} Indoor/Outdoor in $\sim$0.4\,s on CPU), \textbf{bias-free no-reference consensus quality gating} with deterministic rollback (Wilcoxon $p=0.0011$ vs.\ legacy degraded-reference gating; $p=0.0099$ vs.\ disabling rollback), blur-type-aware super-resolution (\textsc{SR $\rightarrow$ deblur} ordering), zero-LLM dual-expert arbitration for haze and low-light stages, and neutral-anchored \textbf{Clinical FDiff+DCP~v2} benchmarked against a newly trained \textbf{Residual DCP-CycleGAN (C18)} on strictly leak-free unpaired laparoscopic surgical splits. Evaluated across \textbf{all 1,440 official MiO100 test images}, MAIR++-Max~v3 achieves \textbf{20.44\,dB / 0.6459 SSIM} weighted overall ($+1.84$\,dB / $+0.1206$ SSIM over degraded inputs; LPIPS 0.376, MANIQA 0.293, CLIP-IQA 0.408, MUSIQ 53.0), \textbf{surpassing AgenticIR} (20.29\,dB, $+0.15$\,dB) and matching \textbf{Original MAIR} (20.55\,dB / 0.6470 SSIM) within $-0.11$\,dB / $-0.0011$ SSIM---while \textbf{outperforming Original MAIR on Group~B} ($n=400$: \textbf{21.18\,dB / 0.7148 SSIM}, $+0.26$\,dB / $+0.0144$ SSIM) and \textbf{Group~C SSIM} ($n=400$: \textbf{0.5550} vs.\ 0.5544). On a stratified MiO100 subset ($n=320$), MAIR++-Max~v3 reaches 20.70\,dB / 0.6512 SSIM (16/16 positive combinations), and \textsc{MAIR++-Router v2} surpasses standalone CVPR'25/NeurIPS'25 all-in-one models (\textbf{MoCE-IR}, \textbf{BioIR5D}) by \textbf{+1.01 to +1.62\,dB} across all three groups. Clean deterministic denoising reaches \textbf{+7.42 to +8.93\,dB} (LPIPS 0.090--0.106). On strictly held-out unpaired surgical benchmarks (\texttt{Augumented\_TEST}, $n=50$; unseen \textsc{DeSmoke-LAP} \texttt{TLH\_16/17}, $n=50$), zero-training \textbf{Clinical FDiff+DCP~v2} runs at 15--17\,FPS on CPU and achieves the \textbf{best NIQE (4.915 / 5.062)}, \textbf{best FADE$^*$ fog-density proxy (0.341 / 0.297)}, and strong BRISQUE/PIQE reductions without neural hallucination. All code, reproduction scripts, and verified per-image CSV/JSON artifacts are publicly available.
 \end{abstract}
 
 \noindent\textbf{Keywords:} Image Restoration, Multi-Agent Systems, Zero-LLM Routing, Adaptive Frequency Dehazing, Dark Channel Prior, Wiener Deconvolution, Case-Based Reasoning, Consensus Quality Gating, Three-Stage Framework.
@@ -158,12 +156,12 @@ External LLM / API Cost & \textbf{\$0} (0 tokens; 100\% offline local execution)
 \end{tabular}
 \end{table}
 
-\subsection{Proposed Method and Contributions (\textbf{C1--C17})}
-MAIR++ preserves the core reverse-causal multi-agent philosophy of MAIR~\cite{jiang2026mair} while completely redesigning perception, scheduling, memory, quality gating, and physics-based dehazing for deterministic, offline, consumer-grade execution. In total, this work delivers \textbf{17 framework-level contributions}---comprising 13 foundational algorithmic/engineering components (\textbf{C1--C13}) and 4 major Phase~2--3 advances (\textbf{C14--C17})---classified in Table~\ref{tab:contributions}.
+\subsection{Proposed Method and Contributions (\textbf{C1--C18})}
+MAIR++ preserves the core reverse-causal multi-agent philosophy of MAIR~\cite{jiang2026mair} while completely redesigning perception, scheduling, memory, quality gating, and physics-based dehazing for deterministic, offline, consumer-grade execution across three unified CLI profiles (\texttt{--profile edge}, \texttt{full}, and \texttt{clinical} in \path{run_pipeline.py}). In total, this work delivers \textbf{18 framework-level contributions}---comprising 13 foundational algorithmic/engineering components (\textbf{C1--C13}; note that C10/C12 reside in the configurable/Edge scheduler rather than the fixed MAIR++-Max~v3 loop) and 5 Phase~2--4 advances (\textbf{C14--C18})---classified in Table~\ref{tab:contributions}.
 
 \begin{table}[H]
 \centering
-\caption{Complete taxonomy of the 17 contributions integrated in \textsc{MAIR++} (\textbf{C1--C17}).}
+\caption{Complete taxonomy of the 18 contributions integrated in \textsc{MAIR++} (\textbf{C1--C18}).}
 \label{tab:contributions}
 \small
 \begin{tabular}{@{}lll@{}}
@@ -171,25 +169,26 @@ MAIR++ preserves the core reverse-causal multi-agent philosophy of MAIR~\cite{ji
 \textbf{ID} & \textbf{Contribution Name} & \textbf{Primary Module(s) \& Functional Role} \\
 \midrule
 \multicolumn{3}{@{}l}{\textit{Foundational Algorithmic \& Engineering Contributions (C1--C13)}} \\
-\textbf{C1} & DCP Dehazing Expert & \texttt{experts/dehaze\_expert.py}: Physics-based atmospheric haze removal \\
-\textbf{C2} & Iterative Re-Detection & \texttt{core/iterative\_context.py}: Post-stage re-detection with monotone guard \\
-\textbf{C3} & DCP Haze Signal & \texttt{core/dark\_channel\_prior.py}: Training-free dark-channel haze score \\
-\textbf{C4} & Quality Gate + Rollback & \texttt{core/quality\_gate.py}: Deterministic relative-ratio rollback safety net \\
-\textbf{C5} & Spatial Integrity Guard & \texttt{core/spatial\_integrity.py}: Validates and restores output geometry \\
-\textbf{C6} & LPIPS Perceptual Metric & \texttt{evaluation/quality\_evaluator.py}: Perceptual metric alongside PSNR/SSIM \\
-\textbf{C7} & Per-Stage Report Card & \texttt{utils/report\_generator.py}: Console + HTML explainability report \\
-\textbf{C8} & Calibrated Thresholds & \texttt{config/thresholds.json}: Data-driven stage activation boundaries \\
-\textbf{C9} & CaseStore CBR Memory & \texttt{memory/case\_store.py}: Cosine-similarity retrieval of historical wins \\
-\textbf{C10} & Confidence-Tiered Policy & \texttt{scheduler/confidence\_policy.py}: Top-1 vs.\ expanded candidate pool \\
-\textbf{C11} & Resolution-Aware Ranking & \texttt{scheduler/expert\_selector.py}: Budget-aware expert prioritization \\
-\textbf{C12} & Expert Voting Ensemble & \texttt{scheduler/voting\_scheduler.py}: Runs top-2 experts, keeps best score \\
-\textbf{C13} & Blind Wiener Deblur & \texttt{experts/wiener\_deblur\_expert.py}: Frequency-domain CPU motion deblur \\
+\textbf{C1} & DCP Dehazing Expert & \path{experts/dehaze_expert.py}: Physics-based atmospheric haze removal \\
+\textbf{C2} & Iterative Re-Detection & \path{core/iterative_context.py}: Post-stage re-detection with monotone guard \\
+\textbf{C3} & DCP Haze Signal & \path{core/dark_channel_prior.py}: Training-free dark-channel haze score \\
+\textbf{C4} & Quality Gate + Rollback & \path{core/quality_gate.py}: Deterministic relative-ratio rollback safety net \\
+\textbf{C5} & Spatial Integrity Guard & \path{core/spatial_integrity.py}: Validates and restores output geometry \\
+\textbf{C6} & LPIPS Perceptual Metric & \path{evaluation/quality_evaluator.py}: Perceptual metric alongside PSNR/SSIM \\
+\textbf{C7} & Per-Stage Report Card & \path{utils/report_generator.py}: Console + HTML explainability report \\
+\textbf{C8} & Calibrated Thresholds & \path{config/thresholds.json}: Data-driven stage activation boundaries \\
+\textbf{C9} & CaseStore CBR Memory & \path{memory/case_store.py}: Cosine-similarity retrieval of historical wins \\
+\textbf{C10} & Confidence-Tiered Policy & \path{scheduler/confidence_policy.py}: Top-1 vs.\ expanded pool (Edge/config.) \\
+\textbf{C11} & Resolution-Aware Ranking & \path{scheduler/expert_selector.py}: Budget-aware expert prioritization \\
+\textbf{C12} & Expert Voting Ensemble & \path{scheduler/voting_scheduler.py}: Top-2 voting (Edge/config.) \\
+\textbf{C13} & Blind Wiener Deblur & \path{experts/wiener_deblur_expert.py}: Frequency-domain CPU motion deblur \\
 \midrule
-\multicolumn{3}{@{}l}{\textit{Phase 2--3 Publication-Level Advances (C14--C17)}} \\
-\textbf{C14} & Adaptive FDiff + DCP & \texttt{experts/adaptive\_fdiff\_expert.py}: Fourier veil + sky-safe DCP fusion \\
-\textbf{C15} & Consensus NR-IQA Gate & \texttt{evaluation/no\_ref\_metrics.py}: Bias-free 4-metric consensus rollback \\
-\textbf{C16} & Zero-LLM Neural Router & \texttt{core/learned\_router.py}: MobileNetV3 + 6 hints (8 classes, 0.9100 F1) \\
-\textbf{C17} & Dual-Profile + Arbitration & \texttt{scripts/run\_mairpp\_max\_v3.py}: Blur-aware SR + dual haze/low-light \\
+\multicolumn{3}{@{}l}{\textit{Phase 2--4 Publication-Level Advances (C14--C18)}} \\
+\textbf{C14} & Adaptive FDiff + DCP & \path{experts/adaptive_fdiff_expert.py}: Fourier veil + sky-safe DCP fusion \\
+\textbf{C15} & Consensus NR-IQA Gate & \path{evaluation/no_ref_metrics.py}: Bias-free 4-metric consensus rollback \\
+\textbf{C16} & Zero-LLM Neural Router & \path{core/learned_router.py}: MobileNetV3 + 6 hints (8 classes, 0.9100 F1) \\
+\textbf{C17} & Dual-Profile + Arbitration & \path{scripts/run_mairpp_max_v3.py}: Blur-aware SR + dual haze/low-light \\
+\textbf{C18} & Clinical Mode \& DCP-CycleGAN & \path{experts/clinical_desmoke_expert.py}, \path{experts/lap_desmoke_gan_expert.py} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -292,7 +291,7 @@ Classical scalar estimators cannot reliably distinguish \texttt{motion\_blur} fr
 \textbf{Hard Physics Safety Guards.} Two deterministic priors override router probabilities to eliminate catastrophic failures:
 \begin{itemize}
   \item \textbf{Resolution-Driven SR Guard:} If $WH < 160{,}000$\,px, enforce $s_{\mathrm{sr}} \ge 0.90$; if $WH > 250{,}000$\,px, enforce $s_{\mathrm{sr}} = 0.0$ (never miss $\frac{1}{4}$-resolution inputs or mistakenly upscale full-resolution images).
-  \item \textbf{Luminance Guard:} Inside the router, normal/moody scenes with mean luminance $\mu_Y \ge 78.0$ set $s_{\mathrm{lowlight}} = 0.0$ (tightened further to $\mu_Y \ge 75.0$ in \textsc{MAIR++-Max v3}), eliminating $-10$ to $-18$\,dB over-brightening regressions on well-lit inputs.
+  \item \textbf{Luminance Guard:} Inside the router, normal/moody scenes with mean luminance $\mu_Y \ge 78.0$ set $s_{\mathrm{lowlight}} = 0.0$ (tightened further to $\mu_Y \ge 75.0$ in MAIR++-Max~v3), eliminating $-10$ to $-18$\,dB over-brightening regressions on well-lit inputs.
 \end{itemize}
 
 % ─────────────────────────────────────────────────────────────────────────
@@ -309,10 +308,10 @@ Figure~\ref{fig:architecture} illustrates the complete dual-profile MAIR++ pipel
 \end{figure}
 
 \subsection{Algorithmic Flow}
-Algorithm~\ref{alg:mairpp} formalizes the exact per-image stage execution, dual-expert competition, drift guarding, and consensus rollback loop implemented in \textsc{MAIR++-Max v3}. Table~\ref{tab:thresholds} lists the calibrated per-class activation thresholds.
+Algorithm~\ref{alg:mairpp} formalizes the exact per-image stage execution, dual-expert competition, drift guarding, and consensus rollback loop implemented in MAIR++-Max~v3. Table~\ref{tab:thresholds} lists the calibrated per-class activation thresholds.
 
 \begin{algorithm}[H]
-\caption{\textsc{MAIR++-Max v3} Stage Execution, Dual-Expert Arbitration, and Consensus Quality Gating}
+\caption{MAIR++-Max~v3 Stage Execution, Dual-Expert Arbitration, and Consensus Quality Gating}
 \label{alg:mairpp}
 \small
 \begin{algorithmic}[1]
@@ -349,7 +348,7 @@ Algorithm~\ref{alg:mairpp} formalizes the exact per-image stage execution, dual-
 
 \begin{table}[H]
 \centering
-\caption{Stage order, calibrated activation thresholds ($\boldsymbol{\tau}$), and gating parameters for \textsc{MAIR++-Max v3}.}
+\caption{Stage order, calibrated activation thresholds ($\boldsymbol{\tau}$), and gating parameters for MAIR++-Max~v3.}
 \label{tab:thresholds}
 \small
 \begin{tabular}{@{}lcccc@{}}
@@ -444,6 +443,8 @@ S3: Low-Light & \texttt{retinexformer\_fivek}~\cite{cai2023retinexformer} & Full
 \end{tabular}
 \end{table}
 
+\textbf{Evaluation Profiles.} All three unified profiles are exposed through \path{run_pipeline.py} via \texttt{--profile \{edge,full,clinical\}}: \textsc{Edge} runs purely on CPU with zero learned weights; \textsc{Full} (MAIR++-Max~v3) activates GPU deep experts with Hann-window tiling and dual-expert arbitration; and \textsc{Clinical} routes laparoscopic frames directly to Stage-3 \texttt{clinical\_desmoke\_v2} with NR-IQA gating, bypassing false 256$\times$256 SR and tissue-blur triggers.
+
 \subsection{C1 \& C14: Adaptive FDiff + Sky-Safe Dark Channel Prior Fusion}
 \textbf{Classical DCP Formulation (C1).} Under the physical atmospheric scattering model~\cite{he2011dcp}:
 \begin{equation}
@@ -502,7 +503,8 @@ All experiments execute zero-shot at batch size $B=1$, pinned deterministic seed
   \item \textbf{Official MiO100~\cite{zhu2025agenticir,jiang2026mair}:} \textbf{All 1,440 official test images} constructed from 100 clean HQ images across 16 mixed-degradation combinations---Group~A (8 two-deg combos $\times 80 = 640$), Group~B (4 two-deg combos $\times 100 = 400$), and Group~C (4 three-deg combos $\times 100 = 400$)---plus a disjoint 160-image \texttt{train\_split} used strictly for router training.
   \item \textbf{Clean Deterministic Benchmarks (\texttt{seed=42}):} \texttt{BSD68\_s25/s30} ($n=68$), \texttt{Set14\_s25} ($n=14$), \texttt{Set14\_x2} ($n=14$), \texttt{Kodak24\_s25/q10/q20} ($n=24$), and \texttt{JPEG29\_proxy\_q10/q20} ($n=29$, deterministic JPEG compression proxy built to replace corrupted legacy \texttt{LIVE1\_subset} files verified to contain AWGN $\sigma=17.24$ rather than JPEG blocks).
   \item \textbf{RESIDE Dehazing (Indoor \& Outdoor):} Paired atmospheric scattering benchmarks ($n=100$ each in the fusion ablation; $n=500$ each in baseline DCP profiling).
-  \item \textbf{DeSmoke-LAP Clinical Dataset~\cite{rejiram2026desmoke}:} 10 surgical cases (3,000 real unpaired smoky frames + 3,000 synthetically smoked paired frames generated via multi-octave Value Noise; plus $n=100$ real frames for the C14 fusion ablation and a 10\%--40\% smoke intensity sweep).
+  \item \textbf{DeSmoke-LAP Clinical Dataset~\cite{rejiram2026desmoke}:} 10 surgical cases (3,000 real unpaired smoky frames + 3,000 synthetically smoked paired frames generated via multi-octave Value Noise; plus $n=100$ real frames for the C14 fusion ablation, a 10\%--40\% smoke intensity sweep, and a strict surgery-disjoint held-out test split on unseen \texttt{TLH\_16} and \texttt{TLH\_17}, 600/600 frames, evaluated at $n=50$).
+  \item \textbf{Augmented Surgical Smoke Corpus (\texttt{Augumented Data set}):} 25,000 hazy and 25,000 clear laparoscopic RGB frames ($256\times256$), verified empirically as \textbf{unpaired} (mean NCC $= -0.006 \pm 0.227$, 0/50 pairs $>0.5$), split strictly into train ($0\text{--}19{,}999$), validation ($20{,}000\text{--}22{,}499$), and held-out test ($22{,}500\text{--}24{,}999$, evaluated at $n=50$).
   \item \textbf{Detector Accuracy Subsets:} 397 stratified images across \texttt{GoPro\_subset} ($n=54$), \texttt{BSD68\_subset} ($n=100$), legacy \texttt{LIVE1\_subset} ($n=35$), \texttt{LOL\_subset} ($n=54$), and \texttt{RESIDE\_subset} ($n=54$).
 \end{enumerate}
 
@@ -511,7 +513,7 @@ Table~\ref{tab:mio100_sota} presents our centerpiece comparison against publishe
 
 \begin{table}[H]
 \centering
-\caption{Official MiO100 comparison against LLM-based agentic baselines (AgenticIR, Original MAIR), standalone CVPR'25/NeurIPS'25 all-in-one models ($n=80$), and our zero-LLM \textsc{MAIR++} profiles (\$0 API cost). Bold marks \textsc{MAIR++-Max v3} on the full $n=1{,}440$ test set.}
+\caption{Official MiO100 comparison against LLM-based agentic baselines (AgenticIR, Original MAIR), standalone CVPR'25/NeurIPS'25 all-in-one models ($n=80$), and our zero-LLM \textsc{MAIR++} profiles (\$0 API cost). Bold marks MAIR++-Max~v3 on the full $n=1{,}440$ test set.}
 \label{tab:mio100_sota}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}clccccccc@{}}
@@ -519,64 +521,65 @@ Table~\ref{tab:mio100_sota} presents our centerpiece comparison against publishe
 \textbf{Grp} & \textbf{Method} & \textbf{PSNR$\uparrow$} & \textbf{SSIM$\uparrow$} & \textbf{LPIPS$\downarrow$} & \textbf{MANIQA$\uparrow$} & \textbf{CLIP-IQA$\uparrow$} & \textbf{MUSIQ$\uparrow$} & \textbf{Time (s)} \\
 \midrule
 \multirow{8}{*}{A}
- & AgenticIR (ICLR'25, LLM)~\cite{zhu2025agenticir} & 21.04 & 0.6818 & 0.315 & 0.307 & 0.447 & 56.9 & 63.04 \\
- & Original MAIR (IJCV'26, LLM)~\cite{jiang2026mair} & 21.02 & 0.6715 & 0.296 & 0.333 & 0.475 & 59.2 & 35.42 \\
+ & AgenticIR (ICLR'25, LLM)~\cite{zhu2025agenticir} & 21.04 & 0.6818 & 0.315 & 0.307 & 0.447 & 56.9 & 63.04\textsuperscript{$\ddagger$} \\
+ & Original MAIR (IJCV'26, LLM)~\cite{jiang2026mair} & 21.02 & 0.6715 & 0.296 & 0.333 & 0.475 & 59.2 & 35.42\textsuperscript{$\ddagger$} \\
  & MoCE-IR-S CDD11 (CVPR'25, $n$=40)~\cite{zamfir2025moceir} & 19.49 & 0.6019 & -- & -- & -- & -- & 3.46 \\
  & MoCE-IR AIO5 (CVPR'25, $n$=40)~\cite{zamfir2025moceir} & 18.74 & 0.6185 & -- & -- & -- & -- & 4.49 \\
  & BioIR5D (NeurIPS'25, $n$=40)~\cite{cui2025bioir} & 19.30 & 0.6152 & -- & -- & -- & -- & 8.86 \\
  & \textsc{MAIR++-Edge} (CPU/light, $n$=160) & 18.63 & 0.5514 & 0.465 & 0.260 & 0.407 & 45.1 & 2.65 \\
  & \textsc{MAIR++-Router v2} (\$0, 6\,GB, $n$=160) & 20.53 & 0.6598 & 0.337 & 0.314 & 0.462 & 56.9 & 6.32 \\
- & \textbf{\textsc{MAIR++-Max v3} (full $n$=640, \$0)} & \textbf{20.77} & \textbf{0.6596} & \textbf{0.352} & \textbf{0.303} & \textbf{0.430} & \textbf{55.1} & \textbf{22.39\textsuperscript{$\dagger$}} \\
+ & \textbf{MAIR++-Max~v3 (full $n$=640, \$0)} & \textbf{20.77} & \textbf{0.6596} & \textbf{0.352} & \textbf{0.303} & \textbf{0.430} & \textbf{55.1} & \textbf{22.39\textsuperscript{$\dagger$}} \\
 \midrule
 \multirow{8}{*}{B}
- & AgenticIR (ICLR'25, LLM)~\cite{zhu2025agenticir} & 20.55 & 0.7009 & 0.307 & 0.320 & 0.465 & 57.6 & 63.04 \\
- & Original MAIR (IJCV'26, LLM)~\cite{jiang2026mair} & 20.92 & 0.7004 & 0.279 & 0.354 & 0.508 & 61.0 & 35.42 \\
+ & AgenticIR (ICLR'25, LLM)~\cite{zhu2025agenticir} & 20.55 & 0.7009 & 0.307 & 0.320 & 0.465 & 57.6 & 63.04\textsuperscript{$\ddagger$} \\
+ & Original MAIR (IJCV'26, LLM)~\cite{jiang2026mair} & 20.92 & 0.7004 & 0.279 & 0.354 & 0.508 & 61.0 & 35.42\textsuperscript{$\ddagger$} \\
  & MoCE-IR-S CDD11 (CVPR'25, $n$=20)~\cite{zamfir2025moceir} & 16.20 & 0.5937 & -- & -- & -- & -- & 3.56 \\
  & MoCE-IR AIO5 (CVPR'25, $n$=20)~\cite{zamfir2025moceir} & 20.13 & 0.7276 & -- & -- & -- & -- & 4.70 \\
  & BioIR5D (NeurIPS'25, $n$=20)~\cite{cui2025bioir} & 20.50 & 0.7257 & -- & -- & -- & -- & 9.32 \\
  & \textsc{MAIR++-Edge} (CPU/light, $n$=80) & 19.27 & 0.5617 & 0.472 & 0.253 & 0.386 & 47.8 & 3.86 \\
  & \textsc{MAIR++-Router v2} (\$0, 6\,GB, $n$=80) & 20.86 & 0.7131 & 0.290 & 0.354 & 0.510 & 62.0 & 7.99 \\
- & \textbf{\textsc{MAIR++-Max v3} (full $n$=400, \$0)} & \textbf{21.18} & \textbf{0.7148} & \textbf{0.310} & \textbf{0.323} & \textbf{0.451} & \textbf{56.9} & \textbf{23.10\textsuperscript{$\dagger$}} \\
+ & \textbf{MAIR++-Max~v3 (full $n$=400, \$0)} & \textbf{21.18} & \textbf{0.7148} & \textbf{0.310} & \textbf{0.323} & \textbf{0.451} & \textbf{56.9} & \textbf{23.10\textsuperscript{$\dagger$}} \\
 \midrule
 \multirow{8}{*}{C}
- & AgenticIR (ICLR'25, LLM)~\cite{zhu2025agenticir} & 18.82 & 0.5474 & 0.449 & 0.270 & 0.395 & 48.7 & 63.04 \\
- & Original MAIR (IJCV'26, LLM)~\cite{jiang2026mair} & 19.42 & 0.5544 & 0.414 & 0.280 & 0.424 & 51.4 & 35.42 \\
+ & AgenticIR (ICLR'25, LLM)~\cite{zhu2025agenticir} & 18.82 & 0.5474 & 0.449 & 0.270 & 0.395 & 48.7 & 63.04\textsuperscript{$\ddagger$} \\
+ & Original MAIR (IJCV'26, LLM)~\cite{jiang2026mair} & 19.42 & 0.5544 & 0.414 & 0.280 & 0.424 & 51.4 & 35.42\textsuperscript{$\ddagger$} \\
  & MoCE-IR-S CDD11 (CVPR'25, $n$=20)~\cite{zamfir2025moceir} & 14.69 & 0.5062 & -- & -- & -- & -- & 3.57 \\
  & MoCE-IR AIO5 (CVPR'25, $n$=20)~\cite{zamfir2025moceir} & 18.84 & 0.5904 & -- & -- & -- & -- & 4.68 \\
  & BioIR5D (NeurIPS'25, $n$=20)~\cite{cui2025bioir} & 17.80 & 0.5763 & -- & -- & -- & -- & 9.33 \\
  & \textsc{MAIR++-Edge} (CPU/light, $n$=80) & 17.19 & 0.4392 & 0.627 & 0.182 & 0.348 & 31.7 & 1.97 \\
  & \textsc{MAIR++-Router v2} (\$0, 6\,GB, $n$=80) & 18.94 & 0.5455 & 0.470 & 0.260 & 0.372 & 49.9 & 11.30 \\
- & \textbf{\textsc{MAIR++-Max v3} (full $n$=400, \$0)} & \textbf{19.17} & \textbf{0.5550} & \textbf{0.482} & \textbf{0.245} & \textbf{0.329} & \textbf{45.6} & \textbf{33.19\textsuperscript{$\dagger$}} \\
+ & \textbf{MAIR++-Max~v3 (full $n$=400, \$0)} & \textbf{19.17} & \textbf{0.5550} & \textbf{0.482} & \textbf{0.245} & \textbf{0.329} & \textbf{45.6} & \textbf{33.19\textsuperscript{$\dagger$}} \\
 \midrule
 \multirow{3}{*}{\textbf{All}}
- & AgenticIR (weighted, 640/400/400) & 20.29 & 0.6498 & -- & -- & -- & -- & 63.04 \\
- & Original MAIR (weighted, 640/400/400) & 20.55 & 0.6470 & -- & -- & -- & -- & 35.42 \\
- & \textbf{\textsc{MAIR++-Max v3} (full $n$=1{,}440, \$0)} & \textbf{20.44} & \textbf{0.6459} & \textbf{0.376} & \textbf{0.293} & \textbf{0.408} & \textbf{53.0} & \textbf{26.29\textsuperscript{$\dagger$}} \\
+ & AgenticIR (weighted, 640/400/400) & 20.29 & 0.6498 & -- & -- & -- & -- & 63.04\textsuperscript{$\ddagger$} \\
+ & Original MAIR (weighted, 640/400/400) & 20.55 & 0.6470 & -- & -- & -- & -- & 35.42\textsuperscript{$\ddagger$} \\
+ & \textbf{MAIR++-Max~v3 (full $n$=1{,}440, \$0)} & \textbf{20.44} & \textbf{0.6459} & \textbf{0.376} & \textbf{0.293} & \textbf{0.408} & \textbf{53.0} & \textbf{26.29\textsuperscript{$\dagger$}} \\
 \bottomrule
-\multicolumn{9}{@{}l}{\footnotesize \textsuperscript{$\dagger$}Median runtime (means: A 23.16\,s, B 39.24\,s, C 33.38\,s, Overall 30.47\,s; Group~B mean reflects isolated OS sleep pause). Degraded input ($n$=1{,}440): 18.59\,dB / 0.5253 SSIM.}
+\multicolumn{9}{@{}l}{\footnotesize \textsuperscript{$\dagger$}Median runtime on RTX 3050 Laptop GPU (means: A 23.16\,s, B 39.24\,s, C 33.38\,s, Overall 30.47\,s; Group~B mean reflects isolated OS sleep pause).} \\
+\multicolumn{9}{@{}l}{\footnotesize \textsuperscript{$\ddagger$}Cross-hardware note: AgenticIR and Original MAIR timings are quoted from their respective workstation-GPU papers. Degraded input ($n$=1{,}440): 18.59\,dB / 0.5253 SSIM.}
 \end{tabular}}
 \end{table}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{fig3_mio100_comparison.pdf}
-\caption{Official MiO100 PSNR and SSIM comparison across Groups~A, B, C, and weighted overall ($n=1{,}440$). \textsc{MAIR++-Max v3} surpasses \textbf{AgenticIR} overall ($+0.15$\,dB) and beats \textbf{Original MAIR} on Group~B ($+0.26$\,dB / $+0.0144$ SSIM) and Group~C SSIM ($+0.0006$) at \$0 API cost.}
+\caption{Official MiO100 PSNR and SSIM comparison across Groups~A, B, C, and weighted overall ($n=1{,}440$; unweighted 16-combo mean $\Delta$PSNR is $+1.85$\,dB vs.\ sample-weighted $+1.84$\,dB). MAIR++-Max~v3 surpasses \textbf{AgenticIR} overall ($+0.15$\,dB) and beats \textbf{Original MAIR} on Group~B ($+0.26$\,dB / $+0.0144$ SSIM) and Group~C SSIM ($+0.0006$) at \$0 API cost.}
 \label{fig:mio100_bars}
 \end{figure}
 
 Key quantitative observations from Table~\ref{tab:mio100_sota}:
 \begin{itemize}
-  \item \textbf{Near-Parity with Paid LLM Orchestration:} Across all 1,440 official images, \textsc{MAIR++-Max v3} improves degraded inputs by \textbf{+1.84\,dB / +0.1206 SSIM}, \textbf{outperforms AgenticIR (+0.15\,dB)}, and matches \textbf{Original MAIR within $-0.11$\,dB / $-0.0011$ SSIM}---while executing fully offline on a single 6\,GB laptop GPU.
-  \item \textbf{Group~B \& C Milestones:} On Group~B ($n=400$), \textsc{MAIR++-Max v3} exceeds Original MAIR by \textbf{+0.26\,dB / +0.0144 SSIM} and AgenticIR by \textbf{+0.63\,dB}. On the hardest 3-degradation Group~C ($n=400$), it beats Original MAIR SSIM (\textbf{0.5550} vs.\ 0.5544) and outperforms AgenticIR by $+0.35$\,dB.
-  \item \textbf{Stratified $n=320$ Reference:} On the 20/combo stratified evaluation, \textsc{MAIR++-Max v3} attains \textbf{20.70\,dB / 0.6512 SSIM} ($+2.33$\,dB, 16/16 positive combinations), exceeding Original MAIR's weighted baseline (20.59\,dB / 0.6495 SSIM).
+  \item \textbf{Near-Parity with Paid LLM Orchestration:} Across all 1,440 official images, MAIR++-Max~v3 improves degraded inputs by \textbf{+1.84\,dB / +0.1206 SSIM}, \textbf{outperforms AgenticIR (+0.15\,dB)}, and matches \textbf{Original MAIR within $-0.11$\,dB / $-0.0011$ SSIM}---while executing fully offline on a single 6\,GB laptop GPU.
+  \item \textbf{Group~B \& C Milestones:} On Group~B ($n=400$), MAIR++-Max~v3 exceeds Original MAIR by \textbf{+0.26\,dB / +0.0144 SSIM} and AgenticIR by \textbf{+0.63\,dB}. On the hardest 3-degradation Group~C ($n=400$), it beats Original MAIR SSIM (\textbf{0.5550} vs.\ 0.5544) and outperforms AgenticIR by $+0.35$\,dB.
+  \item \textbf{Stratified $n=320$ Reference:} On the 20/combo stratified evaluation, MAIR++-Max~v3 attains \textbf{20.70\,dB / 0.6512 SSIM} ($+2.33$\,dB, 16/16 positive combinations), exceeding Original MAIR's weighted baseline (20.59\,dB / 0.6495 SSIM).
   \item \textbf{Decisive Margin Over Standalone 2025 All-in-One SOTA:} On the exact paired 80-image comparison (5/combo), \textsc{MAIR++-Router v2} beats the best standalone CVPR'25/NeurIPS'25 model (\texttt{MoCE\_CDD11}, \texttt{MoCE\_AIO5}, \texttt{BioIR5D}) by \textbf{+1.62\,dB in Group~A} (21.11 vs.\ 19.49), \textbf{+1.45\,dB in Group~B} (21.94 vs.\ 20.50), and \textbf{+1.01\,dB in Group~C} (19.85 vs.\ 18.84), with SSIM gains of $+0.043$ to $+0.046$.
 \end{itemize}
 
-Table~\ref{tab:mio100_combo} and Figure~\ref{fig:mio100_combos} break down all 16 combinations across the full 1,440-image benchmark, showing 10/16 positive PSNR combinations (led by \texttt{rain+haze} at \textbf{+7.33\,dB} and \texttt{haze+noise} at \textbf{+6.18\,dB}) and \textbf{16/16 positive SSIM combinations} (ranging from $+0.0111$ to $+0.4062$!).
+Table~\ref{tab:mio100_combo} and Figure~\ref{fig:mio100_combos} break down all 16 combinations across the full 1,440-image benchmark, showing 10/16 positive PSNR combinations (led by \texttt{rain+haze} at \textbf{+7.33\,dB} and \texttt{haze+noise} at \textbf{+6.18\,dB}) and \textbf{16/16 positive SSIM combinations} (ranging from $+0.0111$ to $+0.4062$; sample-weighted $+1.84$\,dB, unweighted 16-combo mean $+1.85$\,dB).
 
 \begin{table}[H]
 \centering
-\caption{Full per-combination official MiO100 results ($n=1{,}440$: 80/combo in Group~A, 100/combo in Groups~B and~C) for \textsc{MAIR++-Max v3}. All 16 combinations yield positive SSIM gains.}
+\caption{Full per-combination official MiO100 results ($n=1{,}440$: 80/combo in Group~A, 100/combo in Groups~B and~C) for MAIR++-Max~v3. All 16 combinations yield positive SSIM gains.}
 \label{tab:mio100_combo}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}clcccccccc@{}}
@@ -608,7 +611,7 @@ C & \texttt{rain+noise+low resolution} & 20.76$\rightarrow$20.70 & $-$0.06 & 0.5
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\textwidth]{fig4_mio100_combos.pdf}
-\caption{Diverging $\Delta$PSNR gains of \textsc{MAIR++-Max v3} across all 16 official MiO100 combinations ($n=1{,}440$). Ten combinations achieve positive PSNR gain (up to $+7.33$\,dB on \texttt{rain+haze}), while the six slight negative PSNR combinations (\texttt{defocus+JPEG} worst at $-0.82$\,dB) all achieve positive SSIM and LPIPS improvements.}
+\caption{Diverging $\Delta$PSNR gains of MAIR++-Max~v3 across all 16 official MiO100 combinations ($n=1{,}440$). Ten combinations achieve positive PSNR gain (up to $+7.33$\,dB on \texttt{rain+haze}), while the six slight negative PSNR combinations (\texttt{defocus+JPEG} worst at $-0.82$\,dB) all achieve positive SSIM and LPIPS improvements.}
 \label{fig:mio100_combos}
 \end{figure}
 
@@ -617,7 +620,7 @@ C & \texttt{rain+noise+low resolution} & 20.76$\rightarrow$20.70 & $-$0.06 & 0.5
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.96\textwidth]{fig2_mio100_qualitative.jpg}
-\caption{Qualitative multi-degradation restoration on the official MiO100 benchmark (\textit{Degraded Input} $\mid$ \textsc{MAIR++-Max v3} $\mid$ \textit{Ground Truth HQ}). Embedded captions show exact per-image PSNR (dB) and SSIM achieved autonomously at \$0 API cost.}
+\caption{Qualitative multi-degradation restoration on the official MiO100 benchmark (\textit{Degraded Input} $\mid$ MAIR++-Max~v3 $\mid$ \textit{Ground Truth HQ}). Embedded captions show exact per-image PSNR (dB) and SSIM achieved autonomously at \$0 API cost.}
 \label{fig:mio100_qual}
 \end{figure}
 
@@ -658,7 +661,7 @@ Table~\ref{tab:clean_bench} compares \textsc{MAIR++-Edge} (CPU-only) and \textsc
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{fig10_clean_denoise_qualitative.jpg}
-\caption{Qualitative denoising comparison on clean deterministic benchmarks (\texttt{seed=42}): \textit{Noisy Input ($\sigma=25$)} $\mid$ \textsc{MAIR++-Edge} (CPU NAFNet-Lite) $\mid$ \textsc{MAIR++-Full} (Restormer GPU) $\mid$ \textit{Ground Truth}.}
+\caption{Qualitative denoising comparison on clean deterministic benchmarks (\texttt{seed=42}): \textit{Noisy Input ($\sigma=25$)} $\mid$ \textsc{MAIR++-Edge} (CPU NAFNet-Lite; residual smoothing visible on high-frequency textures such as \texttt{BSD68 101085.png} and \texttt{Set14 comic.png}) $\mid$ \textsc{MAIR++-Full} (Restormer GPU) $\mid$ \textit{Ground Truth}.}
 \label{fig:clean_qual}
 \end{figure}
 
@@ -722,6 +725,66 @@ On unpaired real \textsc{DeSmoke-LAP} frames ($n=100$), both DCP and fusion shar
 \label{fig:clean_smoke}
 \end{figure}
 
+\subsection{Held-Out Unpaired Surgical Smoke Evaluation (\textsc{Clinical} Profile \& C18)}
+To evaluate real clinical generalization without data leakage, we benchmarked our deterministic \textbf{Clinical FDiff+DCP~v2} expert (\texttt{--profile clinical}; neutral-anchored atmospheric light, specular glint guard, and mild LAB CLAHE/chroma recovery, zero learned weights) against classical baselines, \textbf{MoCE-IR CDD11} (CVPR'25~\cite{zamfir2025moceir}), and a newly trained two-stage \textbf{Residual DCP-CycleGAN (C18)} (4.41M-param ResNet-6 residual skip + $70\times70$ PatchGAN + differentiable DCP smoke loss + anti-cyan color guard) across two strictly disjoint held-out splits: \texttt{Augumented\_TEST} ($22{,}500\text{--}24{,}999$, $n=50$; trained on $0\text{--}19{,}999$) and unseen surgeries in \textsc{DeSmoke-LAP} (\texttt{TLH\_16} and \texttt{TLH\_17}, $n=50$; fine-tuned on 8 disjoint surgeries \texttt{TLH\_2..TLH\_12}). Because both datasets are empirically \textbf{unpaired} (mean NCC $= -0.006 \pm 0.227$), paired PSNR/SSIM are intentionally omitted in favor of no-reference IQA (NIQE, BRISQUE, PIQE, MANIQA, MUSIQ, CLIP-IQA), dark-channel smoke density ($J_{\mathrm{dark}}$), and a fog-density proxy (FADE$^*$, computed locally from spectral/dark-channel statistics rather than MATLAB \texttt{fade.m}).
+
+\begin{table}[H]
+\centering
+\caption{Strictly held-out unpaired surgical smoke removal benchmarks ($n=50$ per split; all splits disjoint from training). FADE$^*$ denotes a local fog-density proxy (lower is clearer), not the proprietary MATLAB \texttt{fade.m} script. Clear Reference rows report unpaired reference-set statistics for context.}
+\label{tab:clinical_heldout}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{Method} & \textbf{NIQE$\downarrow$} & \textbf{BRISQUE$\downarrow$} & \textbf{PIQE$\downarrow$} & \textbf{FADE$^*$$\downarrow$} & \textbf{MANIQA$\uparrow$} & \textbf{MUSIQ$\uparrow$} & \textbf{CLIP$\uparrow$} & \textbf{$J_{\mathrm{dark}}\downarrow$} & \textbf{Time (s)} \\
+\midrule
+\multicolumn{10}{@{}l}{\textit{Split 1: \texttt{Augumented\_TEST (22,500--24,999)}, $n=50$ strictly unseen frames}} \\
+Hazy Input & 6.957 & 39.371 & 50.764 & 0.985 & 0.187 & 32.671 & 0.426 & 0.301 & -- \\
+DCP Only (C1) & 5.732 & 33.961 & 42.765 & 0.426 & 0.201 & 33.312 & 0.452 & 0.061 & 0.044 \\
+Adaptive FDiff & 5.675 & 31.379 & 35.946 & 0.694 & \textbf{0.209} & \textbf{35.845} & 0.482 & 0.241 & 0.024 \\
+FDiff+DCP (C14) & 5.641 & 33.350 & 40.471 & 0.576 & 0.206 & 33.974 & 0.466 & 0.157 & 0.061 \\
+\textbf{Clinical FDiff+DCP~v2 (0-train, CPU)} & \textbf{4.915} & 29.527 & 32.038 & \textbf{0.341} & 0.207 & 34.802 & \textbf{0.502} & \textbf{0.052} & 0.060 \\
+MoCE-IR CDD11 (CVPR'25)~\cite{zamfir2025moceir} & 6.872 & 37.615 & 51.420 & 0.585 & 0.188 & 34.323 & 0.432 & 0.164 & 0.244 \\
+DCP-CycleGAN (Aug, C18) & 7.556 & 28.339 & 21.621 & 0.583 & 0.192 & 31.921 & 0.379 & 0.143 & 0.018 \\
+DCP-CycleGAN (DSL-FT, C18) & 7.814 & \textbf{19.659} & \textbf{19.696} & 0.573 & 0.174 & 30.791 & 0.449 & 0.132 & \textbf{0.015} \\
+\textit{Clear Reference (unpaired)} & \textit{6.820} & \textit{36.891} & \textit{57.923} & \textit{0.629} & \textit{0.237} & \textit{39.344} & \textit{0.446} & \textit{0.135} & -- \\
+\midrule
+\multicolumn{10}{@{}l}{\textit{Split 2: \textsc{DeSmoke-LAP} Unseen Surgeries (\texttt{TLH\_16, TLH\_17}), $n=50$ strictly unseen frames}} \\
+Hazy Input & 7.422 & 32.807 & 40.656 & 0.753 & 0.226 & 38.931 & 0.484 & 0.252 & -- \\
+DCP Only (C1) & 6.085 & 29.351 & 32.452 & 0.371 & \textbf{0.236} & 39.290 & 0.534 & 0.052 & 0.050 \\
+Adaptive FDiff & 5.725 & 26.618 & 30.345 & 0.580 & 0.224 & \textbf{42.083} & 0.528 & 0.209 & 0.021 \\
+FDiff+DCP (C14) & 5.817 & 28.112 & 30.188 & 0.483 & 0.231 & 40.837 & \textbf{0.535} & 0.132 & 0.064 \\
+\textbf{Clinical FDiff+DCP~v2 (0-train, CPU)} & \textbf{5.062} & 25.303 & 25.660 & \textbf{0.297} & 0.224 & 39.799 & 0.510 & \textbf{0.040} & 0.066 \\
+MoCE-IR CDD11 (CVPR'25)~\cite{zamfir2025moceir} & 7.123 & 31.623 & 39.095 & 0.577 & 0.229 & 39.918 & 0.509 & 0.182 & 0.197 \\
+DCP-CycleGAN (Aug, C18) & 7.342 & 26.065 & 21.546 & 0.470 & 0.227 & 39.441 & 0.454 & 0.122 & 0.015 \\
+DCP-CycleGAN (DSL-FT, C18) & 7.316 & \textbf{18.854} & \textbf{19.821} & 0.451 & 0.221 & 38.452 & 0.489 & 0.107 & \textbf{0.014} \\
+\textit{Clear Reference (unpaired)} & \textit{7.155} & \textit{32.583} & \textit{44.034} & \textit{0.532} & \textit{0.261} & \textit{42.197} & \textit{0.512} & \textit{0.144} & -- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:clinical_heldout} highlights a critical scientific finding. Zero-training \textbf{Clinical FDiff+DCP~v2} achieves the \textbf{best NIQE on both held-out splits} (4.915, $-2.04$; 5.062, $-2.36$; paired Wilcoxon $p < 10^{-14}$), the \textbf{lowest FADE$^*$ proxy} (0.341 / 0.297), and the \textbf{lowest residual smoke density} ($J_{\mathrm{dark}} = 0.052 / 0.040$) at \textbf{15--17\,FPS on CPU} with zero hallucinated anatomy. Conversely, while \textbf{DCP-CycleGAN (DSL-FT, C18)} achieves the lowest BRISQUE (19.659 / 18.854) and PIQE (19.696 / 19.821) at 67--71\,FPS on GPU, visual inspection reveals a textbook metric divergence: on extreme white-out plumes (e.g., \texttt{23520\_img.png}), mild residual haze and high-frequency grain produce an artificially negative BRISQUE ($-1.4$) while NIQE rises to 9.19. Figures~\ref{fig:clinical_2col}, \ref{fig:heldout_aug}, and~\ref{fig:heldout_dsl} visualize the clean 2-column before/after outputs alongside full multi-method comparisons on both unseen splits.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{fig11_clinical_hero_2col.jpg}
+\caption{Clean 2-column surgical smoke removal (\textit{Initial Hazy Input} $\mid$ \textsc{MAIR++ Clinical Mode}, \texttt{Clinical FDiff+DCP~v2}) across strictly unseen \texttt{Augumented\_TEST} and \textsc{DeSmoke-LAP} (\texttt{TLH\_16, TLH\_17}) frames. Zero-training, deterministic physics, 15--17\,FPS CPU; no neural hallucination. Note that deterministic contrast amplifies faint sensor/interlacing lines already present in raw footage (e.g., \texttt{TLH\_16 4115}) rather than inventing texture.}
+\label{fig:clinical_2col}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig12_heldout_aug_comparison.jpg}
+\caption{Multi-method comparison on strictly held-out \texttt{Augumented\_TEST (22,500--24,999)} frames. \texttt{Clinical FDiff+DCP~v2} removes dense white-out smoke cleanly without cyan cast; \texttt{DCP-CycleGAN (DSL-FT)} lowers BRISQUE/PIQE but leaves slight haze and grain on extreme plumes.}
+\label{fig:heldout_aug}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig13_heldout_desmokelap_comparison.jpg}
+\caption{Multi-method comparison on completely unseen \textsc{DeSmoke-LAP} surgeries (\texttt{TLH\_16}, \texttt{TLH\_17}), confirming zero-shot cross-patient generalization of \texttt{Clinical FDiff+DCP~v2} while preserving neutral grey metallic surgical tools.}
+\label{fig:heldout_dsl}
+\end{figure}
+
 \subsection{Perception Diagnostics: Classical Detector and Learned Router}
 Tables~\ref{tab:det_cm} and~\ref{tab:router_val}, plotted together in Figure~\ref{fig:perception}, evaluate both perception engines. Fixing the 4-orientation anisotropic rain-vs-noise detector raised noise recall from \textbf{0.0\% to 95.0\%}, achieving 96.3\% blur, 100.0\% haze, and 72.2\% low-light recall with zero training data. Crucially, legacy \texttt{LIVE1\_subset} files were verified to contain AWGN ($\sigma=17.24$) rather than JPEG compression---honestly reflected by 94.3\% \texttt{noise} detection. The learned \texttt{MobileNetV3-Small} + 6 physics-hint router achieves \textbf{0.9100 Macro-F1} across all 8 classes with zero test leakage.
 
@@ -771,7 +834,7 @@ Defocus Blur & 0.9646 & 0.9397 & \textbf{0.9520} & Low-Light & 0.6525 & 0.7857 &
 \end{figure}
 
 \subsection{Runtime, Complexity, and Pareto Efficiency}
-Table~\ref{tab:runtime} summarizes measured module-level latencies. Classical detection scales linearly $O(N)$ at $\sim$1\,ms, CaseStore CBR lookup operates independently of image resolution, and \textsc{Adaptive FDiff + DCP} finishes in $\sim$0.4\,s on CPU. On MiO100, \textsc{MAIR++-Edge} averages 2.78\,s/image ($12.7\times$ faster than Original MAIR), \textsc{MAIR++-Router v2} averages 7.99\,s/image ($4.4\times$ faster than Original MAIR, $7.9\times$ faster than AgenticIR), and \textsc{MAIR++-Max v3} (with dual-expert NR-IQA competition) achieves a \textbf{26.29\,s median} runtime (95th percentile 45.33\,s; Group~A 22.39\,s, Group~B 23.10\,s, Group~C 33.19\,s)---still faster than both Original MAIR (35.42\,s) and AgenticIR (63.04\,s), at \textbf{\$0 API cost}.
+Table~\ref{tab:runtime} summarizes measured module-level latencies. Classical detection scales linearly $O(N)$ at $\sim$1\,ms, CaseStore CBR lookup operates independently of image resolution, and \textsc{Adaptive FDiff + DCP} finishes in $\sim$0.4\,s on CPU. On MiO100, \textsc{MAIR++-Edge} averages 2.78\,s/image ($12.7\times$ faster than Original MAIR), \textsc{MAIR++-Router v2} averages 7.99\,s/image ($4.4\times$ faster than Original MAIR, $7.9\times$ faster than AgenticIR), and MAIR++-Max~v3 (with dual-expert NR-IQA competition) achieves a \textbf{26.29\,s median} runtime (95th percentile 45.33\,s; Group~A 22.39\,s, Group~B 23.10\,s, Group~C 33.19\,s)---still faster than both Original MAIR (35.42\,s) and AgenticIR (63.04\,s), at \textbf{\$0 API cost}.
 
 \begin{table}[H]
 \centering
@@ -789,7 +852,7 @@ Adaptive FDiff + DCP Fusion (C14) & 0.37--0.42\,s (CPU) & \$0 \\
 \midrule
 \textsc{MAIR++-Edge} (MiO100 $n$=320, CPU-only) & \textbf{2.78\,s} avg & \$0 \\
 \textsc{MAIR++-Router v2} (MiO100 $n$=320, 6\,GB GPU) & \textbf{7.99\,s} avg & \$0 \\
-\textsc{MAIR++-Max v3} (MiO100 $n$=1{,}440, 6\,GB GPU) & \textbf{26.29\,s} median (p95: 45.33\,s) & \$0 \\
+MAIR++-Max~v3 (MiO100 $n$=1{,}440, 6\,GB GPU) & \textbf{26.29\,s} median (p95: 45.33\,s) & \$0 \\
 Original MAIR~\cite{jiang2026mair} (Workstation GPU + LLM) & 35.42\,s avg & Paid ($\sim$883 tok) \\
 AgenticIR~\cite{zhu2025agenticir} (Workstation GPU + LLM) & 63.04\,s avg & Paid (5.15 calls) \\
 \bottomrule
@@ -839,14 +902,14 @@ $-$ SwinIR JPEG & +0.56 $\pm$ 1.74 & +0.0472 & 0.445 & 7.21 & 11 & 1.0000 \\
 
 \begin{table}[H]
 \centering
-\caption{\textsc{MAIR++-Max v3} component ablation on stratified MiO100 ($n=32$, 2/combo $\times$ 16 combos; RB = total rollbacks; paired Wilcoxon test and Cohen's $d$).}
+\caption{MAIR++-Max~v3 component ablation on stratified MiO100 ($n=32$, 2/combo $\times$ 16 combos; RB = total rollbacks; paired Wilcoxon test and Cohen's $d$).}
 \label{tab:v3_ablation}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lccccccc@{}}
 \toprule
 \textbf{Configuration} & \textbf{PSNR$\uparrow$} & \textbf{$\Delta$Gain} & \textbf{$\Delta$vs Full} & \textbf{SSIM$\uparrow$} & \textbf{RB} & \textbf{$p$} & \textbf{Cohen's $d$} \\
 \midrule
-\textbf{Full \textsc{MAIR++-Max v3}} & \textbf{22.51} & \textbf{+3.00} & -- & 0.7387 & 2 & -- & -- \\
+\textbf{Full MAIR++-Max~v3} & \textbf{22.51} & \textbf{+3.00} & -- & 0.7387 & 2 & -- & -- \\
 $-$ MoCE-IR CDD11 & 22.11 & +2.59 & \textbf{$-$0.40} & 0.7367 & 2 & 0.3173 & $-$0.177 \\
 $-$ Consensus NR-IQA Gate & 22.12 & +2.61 & \textbf{$-$0.39} & 0.7406 & 0 & 0.4652 & $-$0.171 \\
 $-$ Blur-Aware Classical SR & 22.29 & +2.77 & \textbf{$-$0.22} & 0.7311 & 2 & \textbf{0.0796} & \textbf{$-$0.363} \\
@@ -870,7 +933,7 @@ Three actionable findings emerge: (i) removing degraded-reference bias yields a 
 Across the full \textbf{1,440-image official MiO100 evaluation}, the consensus NR-IQA Quality Gate executed \textbf{173 rollbacks across 158 distinct images (11.0\%)}---actively blocking harmful over-sharpening, luminance drift, or mismatched deblur passes rather than passively remaining inert. Rollback rates scale naturally with degradation severity: Group~A 9.7\% avg/img, Group~B 7.8\%, and the hardest 3-degradation Group~C 20.0\%.
 
 \subsection{Reproducibility and Open Source}
-All source code, pinned dependency manifests (\texttt{requirements.txt}), router training scripts (\texttt{scripts/train\_learned\_router.py}), full MiO100 reproduction commands (\texttt{REPLICATION.md}), LaTeX table generator (\texttt{scripts/generate\_latex\_tables.py}), and verified per-image CSV/JSON logs are publicly hosted at \url{https://github.com/aswinsanthosh2006/MAIR_Project} (branch \texttt{phase-2}, data commit \texttt{c081938}, manuscript commit \texttt{9d1e458}).
+All source code, pinned dependency manifests (\path{requirements.txt}), router training scripts (\path{scripts/train_learned_router.py}), full MiO100 reproduction commands (\path{REPLICATION.md}), LaTeX table generator (\path{scripts/generate_latex_tables.py}), held-out surgical evaluators (\path{scripts/eval_desmoke_heldout.py}, \path{scripts/compute_piqe_fade_desmoke.py}), and verified per-image CSV/JSON logs are publicly hosted at \url{https://github.com/aswinsanthosh2006/MAIR_Project} (branch \texttt{phase-2}, MiO100 data commit \texttt{c081938}, surgical C18 commit \texttt{99888ed}).
 
 % ─────────────────────────────────────────────────────────────────────────
 % SECTION 7: DISCUSSION AND LIMITATIONS
@@ -882,7 +945,7 @@ Our results demonstrate that replacing costly LLM planning and reflection loops 
 
 \subsection{Limitations and Honest Gaps}
 \begin{enumerate}
-  \item \textbf{Perceptual NR-IQA Gap on MiO100:} On the full $n=1{,}440$ test set, \textsc{MAIR++-Max v3} trails Original MAIR slightly on Group~A PSNR ($-0.25$\,dB) and aggregate NR-IQA scores (e.g., weighted MUSIQ 53.0 vs.\ 57.6 in Original MAIR), largely concentrated on blur+JPEG combinations (\texttt{defocus+jpeg} $-0.82$\,dB; \texttt{motion+jpeg} $-0.47$\,dB).
+  \item \textbf{Perceptual NR-IQA Gap on MiO100:} On the full $n=1{,}440$ test set, MAIR++-Max~v3 trails Original MAIR slightly on Group~A PSNR ($-0.25$\,dB) and aggregate NR-IQA scores (e.g., weighted MUSIQ 53.0 vs.\ 57.5 in Original MAIR), largely concentrated on blur+JPEG combinations (\texttt{defocus+jpeg} $-0.82$\,dB; \texttt{motion+jpeg} $-0.47$\,dB).
   \item \textbf{Weakest Router Classes:} While Macro-F1 reaches 0.9100, \texttt{motion\_blur} recall (0.7021) and \texttt{lowlight} precision (0.6525) leave room for targeted focal-loss retraining and hard-negative mining.
   \item \textbf{Sequential Latency Overhead of Dual Arbitration:} Evaluating competing Stage-3 specialists increases median runtime from 7.99\,s (\textsc{Router v2}) to 26.29\,s (\textsc{Max v3}); conditional early-exit gating could recover much of this speed gap.
   \item \textbf{Domain Gaps in Legacy \& Unpaired Benchmarks:} \texttt{JPEG29\_proxy} serves as a deterministic substitute for corrupted legacy LIVE1 files, and unconstrained real-world paired/unpaired natural image benchmarks beyond \textsc{DeSmoke-LAP} remain important next evaluation targets.
@@ -901,14 +964,14 @@ Four concrete research directions extend the MAIR++ foundation: (i) \textbf{Temp
 % SECTION 9: CONCLUSION
 % ─────────────────────────────────────────────────────────────────────────
 \section{Conclusion}
-This paper presented \textbf{MAIR++}, a zero-LLM, \$0-API-cost, fully offline dual-profile agentic framework for multi-degradation image restoration. By combining reverse-causal three-stage scheduling, corrected anisotropic classical detection (\textbf{95.0\%} noise, \textbf{96.3\%} blur, \textbf{100.0\%} haze), a zero-leakage \texttt{MobileNetV3-Small} + 6 physics-hint router (\textbf{0.9100 Macro-F1}), statistically validated consensus NR-IQA quality gating ($p=0.0011$ / $p=0.0099$), Adaptive FDiff + sky-safe DCP fusion (\textbf{+6.18 / +6.21\,dB} on \textsc{RESIDE} in $\sim$0.4\,s on CPU), blur-type-aware SR, and dual-expert arbitration, \textsc{MAIR++-Max v3} achieves \textbf{20.44\,dB / 0.6459 SSIM} across \textbf{all 1,440 official MiO100 test images}. It outperforms \textbf{AgenticIR} overall ($+0.15$\,dB), achieves parity with \textbf{Original MAIR} ($-0.11$\,dB / $-0.0011$ SSIM) while \textbf{surpassing Original MAIR on Group~B} ($+0.26$\,dB / $+0.0144$ SSIM) and \textbf{Group~C SSIM} ($+0.0006$), and beats standalone CVPR'25/NeurIPS'25 all-in-one models (\textbf{MoCE-IR}, \textbf{BioIR5D}) by \textbf{+1.01 to +1.62\,dB} on a single 6\,GB consumer laptop GPU.
+This paper presented \textbf{MAIR++}, a zero-LLM, \$0-API-cost, fully offline tri-profile agentic framework (\texttt{--profile edge}, \texttt{full}, \texttt{clinical}) for multi-degradation image restoration. By combining reverse-causal three-stage scheduling, corrected anisotropic classical detection (\textbf{95.0\%} noise, \textbf{96.3\%} blur, \textbf{100.0\%} haze), a zero-leakage \texttt{MobileNetV3-Small} + 6 physics-hint router (\textbf{0.9100 Macro-F1}), statistically validated consensus NR-IQA quality gating ($p=0.0011$ / $p=0.0099$), Adaptive FDiff + sky-safe DCP fusion (\textbf{+6.18 / +6.21\,dB} on \textsc{RESIDE} in $\sim$0.4\,s on CPU), blur-type-aware SR, dual-expert arbitration, and deterministic \textbf{Clinical FDiff+DCP~v2} surgical desmoking, MAIR++-Max~v3 achieves \textbf{20.44\,dB / 0.6459 SSIM} across \textbf{all 1,440 official MiO100 test images}. It outperforms \textbf{AgenticIR} overall ($+0.15$\,dB), achieves parity with \textbf{Original MAIR} ($-0.11$\,dB / $-0.0011$ SSIM) while \textbf{surpassing Original MAIR on Group~B} ($+0.26$\,dB / $+0.0144$ SSIM) and \textbf{Group~C SSIM} ($+0.0006$), beats standalone CVPR'25/NeurIPS'25 all-in-one models (\textbf{MoCE-IR}, \textbf{BioIR5D}) by \textbf{+1.01 to +1.62\,dB} on a single 6\,GB consumer laptop GPU, and delivers the \textbf{best NIQE (4.915 / 5.062) and FADE$^*$ proxy (0.341 / 0.297)} on strictly held-out unseen surgical smoke splits at 15--17\,FPS on CPU.
 
 % ─────────────────────────────────────────────────────────────────────────
 % DECLARATIONS
 % ─────────────────────────────────────────────────────────────────────────
 \vspace{8pt}
 \section*{Data and Code Availability}
-The complete source code, evaluation pipelines, reproduction guide (\texttt{REPLICATION.md}), and verified per-image CSV/JSON artifacts are publicly available at \url{https://github.com/aswinsanthosh2006/MAIR_Project} (branch \texttt{phase-2}, commit \texttt{c081938}).
+The complete source code, evaluation pipelines, reproduction guide (\path{REPLICATION.md}), and verified per-image CSV/JSON artifacts are publicly available at \url{https://github.com/aswinsanthosh2006/MAIR_Project} (branch \texttt{phase-2}, MiO100 commit \texttt{c081938}, surgical C18 commit \texttt{99888ed}).
 
 \section*{Funding Statement}
 This research received no external funding.
@@ -916,8 +979,8 @@ This research received no external funding.
 \section*{Declaration of Generative AI and AI-Assisted Technologies in the Writing Process}
 During preparation of this manuscript, no generative AI system was used to fabricate experimental data or alter research images. All reported metrics, visual grids, and statistical tests are generated directly from verified repository code and benchmark outputs. The authors reviewed and edited all content and take full responsibility for the publication.
 
-\section*{Ethics Approval}
-Not applicable. Public benchmark datasets were used exclusively.
+\section*{Ethics Approval and Clinical Safety Notice}
+Not applicable for secondary analysis of public/provided benchmark datasets. In \textsc{Clinical} mode, \texttt{Clinical FDiff+DCP~v2} is strictly a non-generative, deterministic physical restoration algorithm with zero learned weights (no hallucinated anatomy, 100\% offline, no cloud transmission). However, it is a \textbf{research prototype and is not FDA-cleared or CE-marked as a medical device}; any prospective intraoperative deployment requires IRB approval, blinded surgeon visual validation, regulatory clearance, and a hardware-bypass raw-feed toggle.
 
 \section*{Conflicts of Interest}
 The authors declare no conflicts of interest.

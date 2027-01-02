@@ -84,6 +84,12 @@ def main():
         action="store_true",
         help="Enable the Clinical Evaluation Expert (NR-IQA metrics) instead of SSIM/PSNR for unpaired medical data.",
     )
+    parser.add_argument(
+        "--profile",
+        choices=["edge", "full", "clinical"],
+        default=None,
+        help="Unified MAIR++ deployment profile: edge (CPU), full (6GB GPU), or clinical (surgical desmoking, no SR).",
+    )
     args = parser.parse_args()
     input_image = args.input
     use_tsf     = not args.no_tsf
@@ -100,7 +106,12 @@ def main():
         return
 
     # ── Run pipeline ─────────────────────────────────────────
-    mode_label = "Three-Stage" if use_tsf else "Legacy (no TSF)"
+    mode_label = (
+        f"Three-Stage ({args.profile.upper()} profile)"
+        if args.profile
+        else ("Three-Stage" if use_tsf else "Legacy (no TSF)")
+    )
+    use_clinical_eval = args.clinical_eval or args.profile == "clinical"
     print(f"  Mode  : {mode_label}\n")
 
     t0 = time.time()
@@ -110,7 +121,9 @@ def main():
             voting=args.voting,
             use_memory=use_memory,
             budget_seconds=args.budget,
-            clinical_eval=args.clinical_eval
+            clinical_eval=use_clinical_eval,
+            profile=args.profile,
+            gate_mode="nriqa" if args.profile else "reference",
         )
         restored_output = result["output_path"]
         total_time      = result["total_time_s"]
@@ -155,7 +168,7 @@ def main():
         print(f"  Mode     : {mode_label}")
         print(f"  Input    : {input_image}")
         print(f"  Restored : {restored_output}")
-        if args.clinical_eval:
+        if use_clinical_eval:
             print(f"  Eval Mode: Clinical (NR-IQA)")
             # Run and print the clinical evaluation expert report
             print_clinical_report(input_image, restored_output)
